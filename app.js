@@ -837,11 +837,27 @@
     var m = null; Object.keys(caseData || {}).forEach(function (f) { (caseData[f] || []).forEach(function (c) { if (c.fc === id) m = { f: f, title: c.title }; }); });
     return m;
   }
+  /* Pasted context often comes from Gemini or ChatGPT as Markdown: show # headings, * or - bullets, numbered lines and **bold** as formatting instead of raw marks. Everything is escaped first. */
+  function mdLite(txt) {
+    var out = [], list = null;
+    function inl(x) { return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<b>$1</b>'); }
+    function close() { if (list) { out.push('<' + list.t + '>' + list.li.join('') + '</' + list.t + '>'); list = null; } }
+    String(txt || '').split(/\r?\n/).forEach(function (raw) {
+      var l = raw.trim(), m;
+      if (!l || /^([-*_]\s*){3,}$/.test(l)) { close(); return; }
+      if ((m = l.match(/^#{1,6}\s+(.*)$/))) { close(); out.push('<p class="mdh">' + inl(m[1]) + '</p>'); return; }
+      if ((m = l.match(/^[*\-•]\s+(.*)$/))) { if (!list || list.t !== 'ul') { close(); list = { t: 'ul', li: [] }; } list.li.push('<li>' + inl(m[1]) + '</li>'); return; }
+      if ((m = l.match(/^\d+[.)]\s+(.*)$/))) { if (!list || list.t !== 'ol') { close(); list = { t: 'ol', li: [] }; } list.li.push('<li>' + inl(m[1]) + '</li>'); return; }
+      close(); out.push('<p>' + inl(l) + '</p>');
+    });
+    close();
+    return out.join('');
+  }
   function ctxBlock(id, tid) {
     var txt = ctxOf(id), it = cardItem(id), wait = txt && S.ctx[id].t > ((it && it.cx) || 0), op = !!ctxOpen[id];
     var made = caseMadeFor(id), req = S.caseReq[id] && S.caseReq[id].on;
     var h = '<div class="ctxblock">';
-    if (txt && !op) h += '<p class="mynote ctxline"><b>Context:</b> ' + esc(txt) + (wait ? ' <small>(Claude will fold this into the answer at the next refresh)</small>' : '') + '</p>';
+    if (txt && !op) h += '<div class="mynote ctxline"><b class="ctxlab">Context</b>' + mdLite(txt) + (wait ? '<small>Claude will fold this into the answer at the next refresh.</small>' : '') + '</div>';
     h += '<div class="ctxbtns"><button class="link" data-edit="' + id + '">Edit card</button><button class="link" data-ctxt="' + id + '" aria-expanded="' + op + '">' + (op ? 'Close context' : txt ? 'Edit context' : 'Add context') + '</button>';
     if (made) h += '<span class="meta">Case made: ' + esc(made.title) + '</span>';
     else if (req) h += '<span class="meta">Queued for a case</span><button class="link" data-mkcase="' + id + '" data-tp="' + tid + '">Undo</button>';
@@ -942,7 +958,7 @@
   }
   function optLines(x) {
     var id = x.it.id, txt = ctxOf(id), it = cardItem(id), wait = txt && S.ctx[id].t > ((it && it.cx) || 0), made = caseMadeFor(id), req = S.caseReq[id] && S.caseReq[id].on, h = '';
-    if (txt) h += '<p class="mynote ctxline"><b>Context:</b> ' + esc(txt) + (wait ? ' <small>(Claude will fold this into the answer at the next refresh)</small>' : '') + '</p>';
+    if (txt) h += '<div class="mynote ctxline"><b class="ctxlab">Context</b>' + mdLite(txt) + (wait ? '<small>Claude will fold this into the answer at the next refresh.</small>' : '') + '</div>';
     if (made) h += '<p class="meta">Case made: ' + esc(made.title) + '</p>';
     else if (req) h += '<p class="meta">Queued for a case. <button class="link" data-mkcase="' + id + '" data-tp="' + x.tid + '">Undo</button></p>';
     return h;

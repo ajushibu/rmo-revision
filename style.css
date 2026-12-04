@@ -491,6 +491,12 @@ html.kbd .kh { display: inline-block; }
 .ctxblock { margin: 8px 0 4px; }
 .ctxbtns { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
 .ctxline small { color: var(--mut); }
+.ctxline .ctxlab { display: block; margin-bottom: 4px; }
+.ctxline p { margin: 0 0 6px; }
+.ctxline p.mdh { font-weight: 700; margin: 10px 0 4px; }
+.ctxline ul, .ctxline ol { margin: 0 0 8px; padding-left: 1.3em; }
+.ctxline li { margin: 0 0 4px; }
+.ctxline small { display: block; margin-top: 4px; }
 
 /* Recall answers: one idea per line */
 .kbody .kl { display: block; margin: 0 0 5px; padding-left: 1.1em; text-indent: -1.1em; line-height: 1.5; }
@@ -543,7 +549,8 @@ html.kbd .kh { display: inline-block; }
 .flash .ratebar { position: sticky; bottom: 10px; z-index: 4; background: var(--pane); padding: 10px 0 2px; margin: 12px 0 0; transition: box-shadow .15s; }
 .flash .ratebar.stuck { box-shadow: 0 -12px 14px -10px color-mix(in srgb, var(--ink) 22%, transparent); }
 .rbend { display: block; height: 0; }
-@media (max-width: 760px) { .flash .ratebar { bottom: calc(66px + env(safe-area-inset-bottom)); } }
+@media (max-width: 760px) { .flash .ratebar { bottom: calc(60px + env(safe-area-inset-bottom)); } }
+@media (min-width: 761px) { .flash .ratebar { position: static; } .flash .ratebar.stuck { box-shadow: none; } }
 
 .kitlink{margin:10px 0 2px}.kitlink a{display:inline-block;padding:8px 16px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;font-size:.92rem;background:var(--surface)}.kitlink a b{font-weight:600}.kitlink a:hover{border-color:var(--n-tint,var(--line))}
 
