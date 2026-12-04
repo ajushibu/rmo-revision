@@ -214,6 +214,19 @@ a.row:hover, button.row:hover { background: var(--hover); }
 .note { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 4px; max-width: 560px; }
 .note span { font-size: calc(14px * var(--fs,1)); font-weight: 600; color: var(--mut); }
 .note textarea { width: 100%; min-height: 60px; }
+/* editing a card */
+.edsheet textarea { width: 100%; box-sizing: border-box; }
+.edsheet #eda { min-height: 180px; font-size: calc(15px * var(--fs,1)); line-height: 1.45; }
+.edsheet .note { max-width: none; }
+.edhint { margin: -4px 0 0; font-size: calc(13px * var(--fs,1)); }
+.edbtns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.edbtns .btn.primary { min-height: 50px; padding: 8px 28px; }
+.edreset { margin-left: auto; }
+.edstale { display: flex; flex-direction: column; gap: 8px; }
+.edold { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; background: var(--pane); max-height: 220px; overflow-y: auto; }
+.edold .edq { margin: 0 0 6px; font-weight: 600; white-space: pre-line; }
+.cardpics .nimgs { margin-top: 10px; }
+.cardpics .nimg { width: 120px; height: 120px; }
 /* pictures in notes */
 .nimgs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 4px; }
 .mynote .nimgs { margin-bottom: 0; }

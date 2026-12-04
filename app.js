@@ -13,7 +13,7 @@
   /* The 11 step-by-step kits used to tick after 30 seconds; those early ticks are dropped. They tick now only on the last slide. */
   var STEPKITS = ['acidbase', 'aki', 'hyperca', 'hyperk', 'hyperna', 'hypok', 'hypona', 'macid', 'malk', 'stone', 'uti'].map(function (x) { return x + '_kit.html'; });
   function falseKitTick(key, ts) { var f = String(key).split(':')[1]; return STEPKITS.indexOf(f) >= 0 && (ts || 0) < 1794899700000; }
-  function fix() { S.topics = S.topics || {}; S.errors = S.errors || []; S.items = S.items || {}; S.custom = S.custom || {}; S.added = S.added || {}; S.addedAt = S.addedAt || {}; S.dead = S.dead || {}; S.resetAt = S.resetAt || 0; S.attempts = S.attempts || []; S.notes = S.notes || {}; S.highlights = S.highlights || []; S.stars = S.stars || {}; S.pace = S.pace || []; S.revtime = S.revtime || {}; S.caseSkip = S.caseSkip || {}; S.ctx = S.ctx || {}; S.caseReq = S.caseReq || {}; S.skipRev = S.skipRev || {}; S.kitdone = S.kitdone || {}; Object.keys(S.kitdone).forEach(function (k) { if (falseKitTick(k, S.kitdone[k])) delete S.kitdone[k]; }); }
+  function fix() { S.topics = S.topics || {}; S.errors = S.errors || []; S.items = S.items || {}; S.custom = S.custom || {}; S.added = S.added || {}; S.addedAt = S.addedAt || {}; S.dead = S.dead || {}; S.resetAt = S.resetAt || 0; S.attempts = S.attempts || []; S.notes = S.notes || {}; S.highlights = S.highlights || []; S.stars = S.stars || {}; S.pace = S.pace || []; S.revtime = S.revtime || {}; S.caseSkip = S.caseSkip || {}; S.ctx = S.ctx || {}; S.caseReq = S.caseReq || {}; S.skipRev = S.skipRev || {}; S.kitdone = S.kitdone || {}; S.edits = S.edits || {}; Object.keys(S.kitdone).forEach(function (k) { if (falseKitTick(k, S.kitdone[k])) delete S.kitdone[k]; }); }
   fix();
   function store() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage blocked: stays in memory */ } }
   function save() { store(); if (window.RMOSync) window.RMOSync.soon(); }
@@ -92,11 +92,55 @@
   var SRC = { p: 'Point of Care page', a: 'Australian guidance (ANZCOR)', b: 'Point of Care page and Australian guidance', n: 'Your own notes, checked where an Australian source is named', q: 'A Test yourself question you saved', g: 'Australian guidance (Asthma Handbook, TSANZ, NSW ACI, Therapeutic Guidelines); the Study Kit says what could not be verified', k: 'From the Study Kit. Checked against an Australian source only where one is named in the answer; the rest is standard teaching' };
   var openSet = {}, revealed = false;
   function skipped(id) { return !!(S.skipRev && S.skipRev[id] && S.skipRev[id].on); }
+  /* ---------- your edits to a card: S.edits[id] = { q: question, a: answer, img: [paths], base: hash of the card when you edited it, t: time } ---------- */
+  function hashStr(x) { var h = 5381; for (var i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function baseOf(it) { return hashStr((it.t || '') + '\u0001' + (it.k || '')); }
+  function editOf(id) { return S.edits && S.edits[id]; }
+  function textEdited(id) { var e = editOf(id); return !!(e && (e.q != null || e.a != null)); }
+  function eff(it) {
+    var e = editOf(it.id); if (!e) return it;
+    var o = {}; Object.keys(it).forEach(function (k) { o[k] = it[k]; });
+    if (e.q != null) o.t = e.q; if (e.a != null) o.k = e.a; o._o = it; return o;
+  }
+  function orig(it) { return it._o || it; }
+  function editStale(it) { var e = editOf(it.id); return !!(e && textEdited(it.id) && e.base && e.base !== baseOf(orig(it))); }
+  function cardImgs(id) { var e = editOf(id); return e && e.img && e.img.length ? e.img.slice() : []; }
+  function putEdit(id, patch) { var e = editOf(id) || {}, o = {}; Object.keys(e).forEach(function (k) { o[k] = e[k]; }); Object.keys(patch).forEach(function (k) { if (patch[k] === undefined) delete o[k]; else o[k] = patch[k]; }); if (o.img && !o.img.length) delete o.img; o.t = Date.now(); S.edits[id] = o; }
+  function findCard(id) {
+    var f = null;
+    Object.keys(RC).concat(Object.keys(S.custom || {})).some(function (tid) { return topicItems(tid).some(function (x) { if (x.it.id === id) { f = x; return true; } }); });
+    if (!f) Object.keys(RC).some(function (tid) { return (RC[tid].sg || []).some(function (x) { if (x.id === id) { f = { it: eff(x), tid: tid }; return true; } }); });
+    return f;
+  }
+  var edOpen = null, edDraft = null;
+  function edStash() { var q = document.getElementById('edq'), a = document.getElementById('eda'); if (q && a) edDraft = { id: q.getAttribute('data-ed'), q: q.value, a: a.value }; }
+  function editBody(it, closeAttr) {
+    var id = it.id, o = orig(it), d = edDraft && edDraft.id === id ? edDraft : null, stale = editStale(it);
+    var h = '<button type="button" class="optgrip" ' + closeAttr + ' aria-label="Close"><i></i></button><div class="opthead"><b>Edit card</b></div>';
+    if (stale) h += '<div class="mynote edstale"><b>Claude updated this card since your edit.</b> The new version:<div class="edold"><p class="edq">' + esc(o.t) + '</p><div class="kbody">' + kfmt(o.k || '') + '</div></div><div class="edbtns"><button type="button" class="btn small" data-eduse="' + esc(id) + '">Use the new version</button><button type="button" class="btn small" data-edkeep="' + esc(id) + '">Keep mine</button></div></div>';
+    h += '<label class="note"><span>Question (front)</span><textarea rows="3" id="edq" data-ed="' + esc(id) + '">' + esc(d ? d.q : it.t || '') + '</textarea></label>';
+    h += '<label class="note"><span>Answer (back)</span><textarea rows="9" id="eda" data-ed="' + esc(id) + '">' + esc(d ? d.a : it.k || '') + '</textarea></label>';
+    h += '<p class="meta edhint">One idea per line. <b>Label: text</b> makes a bold label, → shows steps, a line starting "(Source:" goes behind the i.</p>';
+    h += '<div class="note"><span>Pictures on the back</span></div>' + nimgStrip(id, true, 'card');
+    h += '<div class="edbtns"><button type="button" class="btn primary" data-edsave="' + esc(id) + '">Save</button><button type="button" class="btn" ' + closeAttr + '>Cancel</button>';
+    if (textEdited(id)) h += '<button type="button" class="btn danger edreset" data-edreset="' + esc(id) + '">Back to original</button>';
+    return h + '</div>';
+  }
+  function edSave(id) {
+    var x = findCard(id); if (!x) return false;
+    var o = orig(x.it), q = (document.getElementById('edq').value || '').replace(/\r/g, '').trim(), a = (document.getElementById('eda').value || '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim();
+    if (!q) { var m = document.querySelector('.edhint'); if (m) m.textContent = 'The question cannot be empty.'; return false; }
+    var same = q === (o.t || '').trim() && a === (o.k || '').trim();
+    putEdit(id, same ? { q: undefined, a: undefined, base: undefined } : { q: q, a: a, base: baseOf(o) });
+    edDraft = null; save(); return true;
+  }
+  function cardPics(id) { return cardImgs(id).length ? '<div class="cardpics">' + nimgStrip(id, false, 'card') + '</div>' : ''; }
+  function staleLine(it) { return editStale(it) ? '<p class="mynote edstale"><b>Claude updated this card since your edit.</b> <button type="button" class="link" data-edit="' + esc(it.id) + '">See the new version</button></p>' : ''; }
   function topicItems(tid) {
     var rc = RC[tid] || { items: [], sg: [] }, out = [], added = S.added[tid] || [];
-    rc.items.forEach(function (x, i) { if (!x.dup) out.push({ it: x, o: i, tid: tid }); });
-    rc.sg.forEach(function (x) { if (added.indexOf(x.id) >= 0) out.push({ it: x, o: 500, tid: tid }); });
-    (S.custom[tid] || []).forEach(function (x, i) { out.push({ it: x, o: 1000 + i, tid: tid, mine: true }); });
+    rc.items.forEach(function (x, i) { if (!x.dup) out.push({ it: eff(x), o: i, tid: tid }); });
+    rc.sg.forEach(function (x) { if (added.indexOf(x.id) >= 0) out.push({ it: eff(x), o: 500, tid: tid }); });
+    (S.custom[tid] || []).forEach(function (x, i) { out.push({ it: eff(x), o: 1000 + i, tid: tid, mine: true }); });
     out.sort(function (a, b) { return (GORD[a.it.g || 'Y'] - GORD[b.it.g || 'Y']) || (a.o - b.o); });
     return out;
   }
@@ -202,7 +246,7 @@
     out.notes = {};
     [a.notes || {}, b.notes || {}].forEach(function (n) { Object.keys(n).forEach(function (k) { if (!out.notes[k] || (n[k].t || 0) > (out.notes[k].t || 0)) out.notes[k] = n[k]; }); });
     Object.keys(out.notes).forEach(function (k) { if ((out.notes[k].t || 0) < r) delete out.notes[k]; });
-    ['ctx', 'caseReq', 'skipRev'].forEach(function (f) {
+    ['ctx', 'caseReq', 'skipRev', 'edits'].forEach(function (f) {
       out[f] = {};
       [a[f] || {}, b[f] || {}].forEach(function (n) { Object.keys(n).forEach(function (k) { if (!out[f][k] || (n[k].t || 0) > (out[f][k].t || 0)) out[f][k] = n[k]; }); });
       Object.keys(out[f]).forEach(function (k) { if ((out[f][k].t || 0) < r) delete out[f][k]; });
@@ -656,12 +700,13 @@
       nimgLoad(p).then(function (u) { im.src = u; }, function () { var w = im.closest('.nimg'); if (w) { w.classList.add('off'); w.setAttribute('aria-label', sess ? 'Picture could not load' : 'Sign in to see this picture'); } });
     });
   }
-  function nimgStrip(id, edit) {
-    var a = noteImgs(id); if (!a.length && !edit) return '';
+  function nimgStrip(id, edit, kind) {
+    kind = kind || 'note';
+    var a = kind === 'card' ? cardImgs(id) : noteImgs(id); if (!a.length && !edit) return '';
     var h = '<div class="nimgs">' + a.map(function (p) {
-      return '<span class="nimgw"><button type="button" class="nimg" data-nview="' + esc(p) + '" aria-label="Open your picture"><img data-npath="' + esc(p) + '" alt=""></button>' + (edit ? '<button type="button" class="nimgx" data-ndel="' + esc(p) + '" data-nid="' + esc(id) + '" aria-label="Remove this picture">&times;</button>' : '') + '</span>';
+      return '<span class="nimgw"><button type="button" class="nimg" data-nview="' + esc(p) + '" aria-label="Open your picture"><img data-npath="' + esc(p) + '" alt=""></button>' + (edit ? '<button type="button" class="nimgx" data-ndel="' + esc(p) + '" data-nid="' + esc(id) + '" data-nkind="' + kind + '" aria-label="Remove this picture">&times;</button>' : '') + '</span>';
     }).join('');
-    if (edit) h += '<label class="btn small nadd"><input type="file" accept="image/*" data-nadd="' + esc(id) + '"><span>Add picture</span></label><span class="nmsg" role="status"></span>';
+    if (edit) h += '<label class="btn small nadd"><input type="file" accept="image/*" data-nadd="' + esc(id) + '" data-nkind="' + kind + '"><span>Add picture</span></label><span class="nmsg" role="status"></span>';
     return h + '</div>';
   }
   function shrink(file) {
@@ -682,26 +727,30 @@
     function say(t) { if (msg) msg.textContent = t; }
     if (!sess) { say('Sign in under Settings to add pictures. They are kept in your account so every device sees them.'); input.value = ''; return; }
     if (lab) { lab.classList.add('busy'); lab.lastChild.textContent = 'Adding picture...'; }
-    var nb = document.querySelector('[data-note="' + id + '"]'); if (nb) setNote(id, nb.value);
-    var p = sess.uid + '/' + id.replace(/[^A-Za-z0-9_-]/g, '_') + '/' + Date.now() + '.jpg', blob;
+    var kind = input.getAttribute('data-nkind') || 'note';
+    if (kind === 'card') edStash(); else { var nb = document.querySelector('[data-note="' + id + '"]'); if (nb) setNote(id, nb.value); }
+    var p = sess.uid + '/' + id.replace(/[^A-Za-z0-9_-]/g, '_') + '/' + (kind === 'card' ? 'card-' : '') + Date.now() + '.jpg', blob;
     shrink(file).then(function (b) { blob = b; return fresh(); }).then(function () {
       return fetch(SB + '/storage/v1/object/' + NB + '/' + nPath(p), { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: blob });
     }).then(function (res) {
       if (!res.ok) throw new Error(res.status === 413 ? 'That picture is too large.' : 'Could not save the picture (' + res.status + '). Check your connection and try again.');
       NIMG[p] = Promise.resolve(URL.createObjectURL(blob));
       if ('caches' in window) caches.open(NCACHE).then(function (c) { return c.put(nKey(p), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })); }).catch(function () {});
-      var n = S.notes[id] || {};
-      S.notes[id] = { text: n.text || '', t: Date.now(), img: (n.img || []).concat([p]) };
+      if (kind === 'card') putEdit(id, { img: cardImgs(id).concat([p]) });
+      else { var n = S.notes[id] || {}; S.notes[id] = { text: n.text || '', t: Date.now(), img: (n.img || []).concat([p]) }; }
       save(); keepScroll = true; render();
     }).catch(function (e) {
       if (lab) { lab.classList.remove('busy'); lab.lastChild.textContent = 'Add picture'; }
       input.value = ''; say(e && e.message && !/^HTTP|Failed to fetch|NetworkError|Load failed/.test(e.message) ? e.message : 'Could not save the picture. Check your connection and try again.');
     });
   }
-  function delNoteImg(id, p) {
-    var nb = document.querySelector('[data-note="' + id + '"]'); if (nb) setNote(id, nb.value);
-    var n = S.notes[id] || {}, rest = (n.img || []).filter(function (x) { return x !== p; });
-    S.notes[id] = rest.length ? { text: n.text || '', t: Date.now(), img: rest } : { text: n.text || '', t: Date.now() };
+  function delNoteImg(id, p, kind) {
+    if (kind === 'card') { edStash(); putEdit(id, { img: cardImgs(id).filter(function (x) { return x !== p; }) }); }
+    else {
+      var nb = document.querySelector('[data-note="' + id + '"]'); if (nb) setNote(id, nb.value);
+      var n = S.notes[id] || {}, rest = (n.img || []).filter(function (x) { return x !== p; });
+      S.notes[id] = rest.length ? { text: n.text || '', t: Date.now(), img: rest } : { text: n.text || '', t: Date.now() };
+    }
     save(); keepScroll = true; render();
     if ('caches' in window) caches.open(NCACHE).then(function (c) { return c['delete'](nKey(p)); }).catch(function () {});
     delete NIMG[p];
@@ -730,7 +779,7 @@
     var made = caseMadeFor(id), req = S.caseReq[id] && S.caseReq[id].on;
     var h = '<div class="ctxblock">';
     if (txt && !op) h += '<p class="mynote ctxline"><b>Context:</b> ' + esc(txt) + (wait ? ' <small>(Claude will fold this into the answer at the next refresh)</small>' : '') + '</p>';
-    h += '<div class="ctxbtns"><button class="link" data-ctxt="' + id + '" aria-expanded="' + op + '">' + (op ? 'Close context' : txt ? 'Edit context' : 'Add context') + '</button>';
+    h += '<div class="ctxbtns"><button class="link" data-edit="' + id + '">Edit card</button><button class="link" data-ctxt="' + id + '" aria-expanded="' + op + '">' + (op ? 'Close context' : txt ? 'Edit context' : 'Add context') + '</button>';
     if (made) h += '<span class="meta">Case made: ' + esc(made.title) + '</span>';
     else if (req) h += '<span class="meta">Queued for a case</span><button class="link" data-mkcase="' + id + '" data-tp="' + tid + '">Undo</button>';
     else h += '<button class="link" data-mkcase="' + id + '" data-tp="' + tid + '">Make this a case</button>';
@@ -752,8 +801,8 @@
   function pendingHighlights(tid) { var done = processedHighlights(); return S.highlights.filter(function (h) { return h.topic === tid && !done[h.id]; }); }
   function itemRow(x) {
     var it = x.it, st = itState(it.id), op = !!openSet[it.id];
-    var h = '<li class="item' + (op ? ' open' : '') + '"><button class="row" data-rv="' + it.id + '" aria-expanded="' + op + '"><span class="t"><span>' + esc(qSplit(it.t).h) + '</span>' + (qSplit(it.t).a.length ? '<em class="qa">' + esc(qSplit(it.t).a.join(' · ')) + '</em>' : '') + (function () { var bits = []; if (it.p === 1) bits.push('<b class="must">Must know</b>'); if (x.mine) bits.push('added by you'); if (it.from) bits.push('from your highlight'); if (hasNote(it.id)) bits.push('has your note'); return bits.length ? '<small>' + bits.join(', ') + '</small>' : ''; })() + '</span>' + (skipped(it.id) ? '<span class="tag">Not in Revise</span>' : tagFor(st, it.id)) + '</button>';
-    if (op) h += '<div class="ans">' + (hasNote(it.id) ? '<div class="mynote"><b>Your note</b>' + (noteOf(it.id) ? ': ' + esc(noteOf(it.id)) : '') + nimgStrip(it.id, false) + '</div>' : '') + '<div class="kbody">' + (it.k ? kfmt(it.k) : 'No key point written for this item.') + '</div>' + srcInfo(it) + kitLink(it.id, x.tid, 't') + noteBox(it.id, 'Your note') + ctxBlock(it.id, x.tid) + rateButtons(it.id) + (x.mine ? '<button class="link danger" data-delitem="' + it.id + '" data-tp="' + x.tid + '">Delete this item</button>' : '') + '</div>';
+    var h = '<li class="item' + (op ? ' open' : '') + '"><button class="row" data-rv="' + it.id + '" aria-expanded="' + op + '"><span class="t"><span>' + esc(qSplit(it.t).h) + '</span>' + (qSplit(it.t).a.length ? '<em class="qa">' + esc(qSplit(it.t).a.join(' · ')) + '</em>' : '') + (function () { var bits = []; if (it.p === 1) bits.push('<b class="must">Must know</b>'); if (x.mine) bits.push('added by you'); if (it.from) bits.push('from your highlight'); if (hasNote(it.id)) bits.push('has your note'); if (textEdited(it.id)) bits.push('edited by you'); return bits.length ? '<small>' + bits.join(', ') + '</small>' : ''; })() + '</span>' + (skipped(it.id) ? '<span class="tag">Not in Revise</span>' : tagFor(st, it.id)) + '</button>';
+    if (op) h += '<div class="ans">' + (hasNote(it.id) ? '<div class="mynote"><b>Your note</b>' + (noteOf(it.id) ? ': ' + esc(noteOf(it.id)) : '') + nimgStrip(it.id, false) + '</div>' : '') + staleLine(it) + '<div class="kbody">' + (it.k ? kfmt(it.k) : 'No key point written for this item.') + '</div>' + cardPics(it.id) + srcInfo(it) + kitLink(it.id, x.tid, 't') + noteBox(it.id, 'Your note') + ctxBlock(it.id, x.tid) + rateButtons(it.id) + (x.mine ? '<button class="link danger" data-delitem="' + it.id + '" data-tp="' + x.tid + '">Delete this item</button>' : '') + '</div>';
     return h + '</li>';
   }
   function topic(id) {
@@ -785,6 +834,7 @@
     if (dy.done || dy.dont) h += '<div class="plan">' + (dy.done ? '<p><b>Done when</b> ' + esc(dy.done) + '</p>' : '') + (dy.dont ? '<p><b>Skip</b> ' + esc(dy.dont.replace(/^[Dd]on't /, '')) + '</p>' : '') + '</div>';
 
     h += '<details class="fold"><summary>Paste a note for Claude</summary><p class="meta">Paste an answer from Gemini, a book or a senior. Claude checks it against Australian sources and turns it into cards at the next refresh.</p><form id="pasteform" class="form"><label><span>What you are pasting</span><textarea id="pastetext" rows="5" maxlength="8000" placeholder="Paste the explanation here"></textarea></label><div class="inline"><label><span>Where it came from</span><input type="text" id="pastesrc" placeholder="Gemini, Harrison, my registrar" autocomplete="off"></label><button class="btn primary" type="submit">Save for Claude</button></div></form></details></section></div>';
+    if (edOpen) { var ex = findCard(edOpen); if (ex) h += '<div class="optscrim" data-edclose></div><div class="optsheet edsheet" role="dialog" aria-modal="true" aria-label="Edit card">' + editBody(ex.it, 'data-edclose') + '</div>'; else edOpen = null; }
     return shell(h, { page: 'topic', sys: t.system, topic: t.id });
   }
   var optOpen = false, optFor = null;   // note or context box on Revise: false, 'note' or 'ctx'
@@ -803,7 +853,7 @@
   /* Card options (Revise): a glass bar under the rating buttons. Keys: S study kit, N what I missed, C context, M make a case, L bring back at the end, R remove, Esc closes the note or context box. */
   function optBar(x, q, revealed) {
     var id = x.it.id, ki = kitInfo(id, x.tid, 'rv'), made = caseMadeFor(id), req = S.caseReq[id] && S.caseReq[id].on;
-    var P = { book: '<path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5v13c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13"/>', pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/>', plus: '<path d="M12 5v14M5 12h14"/>', cs: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>' };
+    var P = { book: '<path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5v13c-2.5-1.5-6-1.5-9 .5-3-2-6.5-2-9-.5z"/><path d="M12 6v13"/>', pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/>', edit: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15l1-3 5.5-5.5a1.4 1.4 0 012 2L11 14z"/>', plus: '<path d="M12 5v14M5 12h14"/>', cs: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>' };
     function svg(n) { return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[n] + '</svg>'; }
     function it(cls, icon, label, key, attrs, tag, aria) { tag = tag || 'button'; return '<' + tag + (tag === 'button' ? ' type="button"' : '') + ' class="obtn ' + cls + '" ' + attrs + ' aria-label="' + (aria || label) + '">' + svg(icon) + '<span>' + label + '</span>' + KH(key) + '</' + tag + '>'; }
     var h = '<div class="optbar" role="toolbar" aria-label="Card options">';
@@ -811,6 +861,7 @@
       if (ki) h += it('', 'book', 'Kit', 'S', 'href="' + ki.href + '"', 'a', 'Study kit: where this is taught');
       h += it(hasNote(id) ? 'on' : '', 'pen', 'Note', 'N', 'data-opt="note"', 0, 'What I missed');
       h += it(ctxOf(id) ? 'on' : '', 'plus', 'Context', 'C', 'data-opt="ctx"', 0, 'Add context');
+      h += it(textEdited(id) || cardImgs(id).length ? 'on' : '', 'edit', 'Edit', 'E', 'data-edit="' + id + '"', 0, 'Edit card');
       if (made) h += it('on', 'cs', 'Case', 'M', 'disabled', 0, 'Case made');
       else h += it(req ? 'on' : '', 'cs', 'Case', 'M', 'data-mkcase="' + id + '" data-tp="' + x.tid + '"', 0, req ? 'Queued for a case, tap to undo' : 'Make this a case');
     }
@@ -820,6 +871,7 @@
   }
   function optSheet(x) {
     var id = x.it.id;
+    if (optOpen === 'edit') return '<div class="optscrim" data-opt="close"></div><div class="optsheet edsheet" role="dialog" aria-modal="true" aria-label="Edit card">' + editBody(x.it, 'data-opt="close"') + '</div>';
     var h = '<div class="optscrim" data-opt="close"></div><div class="optsheet" role="dialog" aria-modal="true" aria-label="' + (optOpen === 'note' ? 'What I missed' : 'Add context') + '"><button type="button" class="optgrip" data-opt="close" aria-label="Close"><i></i></button>';
     if (optOpen === 'note') return h + '<div class="opthead"><b>What I missed</b></div><label class="note"><span>Next time this card shows your note before the answer</span><textarea rows="3" data-note="' + id + '" placeholder="What did you miss?">' + esc(noteOf(id)) + '</textarea></label>' + nimgStrip(id, true) + '<button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
     return h + '<div class="opthead"><b>Add context</b></div><label class="note"><span>Extra context that makes the answer make sense</span><textarea rows="3" data-ctx="' + id + '" placeholder="Why it works this way, an example, a link to something you already know. Claude will use it to rewrite the answer.">' + esc(ctxOf(id)) + '</textarea></label><button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
@@ -846,7 +898,7 @@
     h += '<section class="flash" aria-live="polite"><p class="ctx"><a href="#/t/' + x.tid + '">' + esc(t.name) + '</a><span>' + SECT[x.it.g || 'Y'] + (x.it.p === 1 ? ', must know' : '') + (st.k === 'new' ? ', first time' : '') + '</span></p>' + (function () { var q = qSplit(x.it.t); return q.a.length ? '<h2 class="qh">' + esc(q.h) + '</h2><ul class="asks">' + q.a.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<h2>' + esc(q.h) + '</h2>'; })();
     if (hasNote(x.it.id)) h += '<div class="mynote"><b>Your note from last time</b>' + (noteOf(x.it.id) ? ': ' + esc(noteOf(x.it.id)) : '') + nimgStrip(x.it.id, false) + '</div>';
     if (!revealed) h += '<p class="meta">Say the answer to yourself first.</p><button class="btn primary big" data-act="reveal">Show answer' + KH('Space') + '</button><div class="ratebar">' + optBar(x, q, false) + '</div><i class="rbend"></i>';
-    else h += '<div class="answer kbody">' + (x.it.k ? kfmt(x.it.k) : 'No key point written for this item.') + '</div>' + srcInfo(x.it) + optLines(x) + '<div class="ratebar">' + rateButtons(x.it.id, true) + optBar(x, q, true) + '</div><i class="rbend"></i>';
+    else h += staleLine(x.it) + '<div class="answer kbody">' + (x.it.k ? kfmt(x.it.k) : 'No key point written for this item.') + '</div>' + cardPics(x.it.id) + srcInfo(x.it) + optLines(x) + '<div class="ratebar">' + rateButtons(x.it.id, true) + optBar(x, q, true) + '</div><i class="rbend"></i>';
     if (optOpen) h += optSheet(x);
     h += '</section>';
     return shell(h, { page: 'revise' });
@@ -1091,12 +1143,19 @@
   app.addEventListener('click', function (e) {
     var ni = e.target.closest('[data-nview]'); if (ni) { viewNoteImg(ni.getAttribute('data-nview')); return; }
     var nd = e.target.closest('[data-ndel]');
-    if (nd) { if (nd.getAttribute('data-sure') !== '1') { nd.setAttribute('data-sure', '1'); nd.textContent = 'Remove'; nd.classList.add('sure'); setTimeout(function () { if (nd.isConnected) { nd.removeAttribute('data-sure'); nd.innerHTML = '&times;'; nd.classList.remove('sure'); } }, 3000); return; } delNoteImg(nd.getAttribute('data-nid'), nd.getAttribute('data-ndel')); return; }
+    if (nd) { if (nd.getAttribute('data-sure') !== '1') { nd.setAttribute('data-sure', '1'); nd.textContent = 'Remove'; nd.classList.add('sure'); setTimeout(function () { if (nd.isConnected) { nd.removeAttribute('data-sure'); nd.innerHTML = '&times;'; nd.classList.remove('sure'); } }, 3000); return; } delNoteImg(nd.getAttribute('data-nid'), nd.getAttribute('data-ndel'), nd.getAttribute('data-nkind')); return; }
+    var eb;
+    if ((eb = e.target.closest('[data-edit]'))) { var eid = eb.getAttribute('data-edit'); edDraft = null; if (route[0] === 'revise') optOpen = 'edit'; else edOpen = eid; keepScroll = true; render(); var tq = document.getElementById('edq'); if (tq) tq.focus({ preventScroll: true }); return; }
+    if ((eb = e.target.closest('[data-edclose]'))) { edStash(); edOpen = null; keepScroll = true; render(); return; }
+    if ((eb = e.target.closest('[data-edsave]'))) { if (edSave(eb.getAttribute('data-edsave')) === false) return; edOpen = null; if (optOpen === 'edit') optOpen = false; keepScroll = true; render(); return; }
+    if ((eb = e.target.closest('[data-eduse]'))) { putEdit(eb.getAttribute('data-eduse'), { q: undefined, a: undefined, base: undefined }); edDraft = null; save(); edOpen = null; if (optOpen === 'edit') optOpen = false; keepScroll = true; render(); return; }
+    if ((eb = e.target.closest('[data-edkeep]'))) { var kx = findCard(eb.getAttribute('data-edkeep')); if (kx) { edStash(); putEdit(kx.it.id, { base: baseOf(orig(kx.it)) }); save(); } keepScroll = true; render(); return; }
+    if ((eb = e.target.closest('[data-edreset]'))) { if (eb.getAttribute('data-sure') !== '1') { eb.setAttribute('data-sure', '1'); eb.textContent = 'Press again to undo your edits'; return; } putEdit(eb.getAttribute('data-edreset'), { q: undefined, a: undefined, base: undefined }); edDraft = null; save(); edOpen = null; if (optOpen === 'edit') optOpen = false; keepScroll = true; render(); return; }
     var el;
     if (Date.now() < lockUntil && e.target.closest('[data-rate],[data-rv],[data-act=reveal]')) { e.preventDefault(); return; }
     if ((el = e.target.closest('[data-srci]'))) { var sp = el.nextElementSibling, sh = sp.hidden; sp.hidden = !sh; el.setAttribute('aria-expanded', String(sh)); return; }
     if ((el = e.target.closest('[data-opt]'))) {
-      var ov = el.getAttribute('data-opt'), nb0 = document.querySelector('.optsheet [data-note]'), cx0 = document.querySelector('.optsheet [data-ctx]');
+      var ov = el.getAttribute('data-opt'), nb0 = document.querySelector('.optsheet [data-note]'), cx0 = document.querySelector('.optsheet [data-ctx]'); edStash();
       if (nb0) setNote(nb0.getAttribute('data-note'), nb0.value); if (cx0) setCtx(cx0.getAttribute('data-ctx'), cx0.value); if (nb0 || cx0) save();
       optOpen = ov === 'close' ? false : ov; keepScroll = true; render();
       if (ov === 'note' || ov === 'ctx') { var ta = document.querySelector('.optsheet textarea'); if (ta) ta.focus(); }
@@ -1186,9 +1245,10 @@
     var nv = document.querySelector('.nview'); if (nv) { if (e.key === 'Escape') { e.preventDefault(); nv.remove(); } return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key && e.key.length === 1 || e.key === 'Escape' || e.key === 'Enter') document.documentElement.classList.add('kbd');
+    if (edOpen && e.key === 'Escape') { e.preventDefault(); var ec = document.querySelector('.edsheet [data-edclose]'); if (ec) ec.click(); return; }
     if (route[0] !== 'revise' || (window.RMOFocus && window.RMOFocus.isOpen())) return;
     var t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
-    if (typing) { if (e.key === 'Escape') { t.blur(); if (optOpen) { var tn = document.querySelector('.optsheet [data-note]'), tc = document.querySelector('.optsheet [data-ctx]'); if (tn) setNote(tn.getAttribute('data-note'), tn.value); if (tc) setCtx(tc.getAttribute('data-ctx'), tc.value); save(); optOpen = false; keepScroll = true; render(); } } return; }
+    if (typing) { if (e.key === 'Escape') { t.blur(); if (optOpen) { edStash(); var tn = document.querySelector('.optsheet [data-note]'), tc = document.querySelector('.optsheet [data-ctx]'); if (tn) setNote(tn.getAttribute('data-note'), tn.value); if (tc) setCtx(tc.getAttribute('data-ctx'), tc.value); save(); optOpen = false; keepScroll = true; render(); } } return; }
     if (e.repeat) { if (e.key === ' ') e.preventDefault(); return; }
     var k = e.key === ' ' ? 'space' : (e.key || '').toLowerCase(), el = null;
     function pick(sel) { var b = document.querySelector(sel); if (b) { if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur(); b.click(); } }
@@ -1196,6 +1256,7 @@
     if (k === 's') { var kl = document.querySelector('.optbar a.obtn'); if (kl) { e.preventDefault(); kl.click(); } return; }
     if (k === 'n') { e.preventDefault(); pick('.optbar [data-opt="note"]'); return; }
     if (k === 'c') { e.preventDefault(); pick('.optbar [data-opt="ctx"]'); return; }
+    if (k === 'e') { e.preventDefault(); pick('.optbar [data-edit]'); return; }
     if (k === 'm') { e.preventDefault(); pick('.optbar [data-mkcase]'); return; }
     if (k === 'i') { var si = document.querySelector('.flash [data-srci], [data-srci]'); if (si) { e.preventDefault(); si.click(); } return; }
     if (k === 'r') { e.preventDefault(); pick('.optbar [data-skiprev]'); return; }
