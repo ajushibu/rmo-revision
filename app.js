@@ -144,39 +144,93 @@
     out.sort(function (a, b) { return (GORD[a.it.g || 'Y'] - GORD[b.it.g || 'Y']) || (a.o - b.o); });
     return out;
   }
+  /* ---------- scheduling: Anki's SM-2 with Anki's default settings ----------
+     New card: learning steps 1 and 10 minutes (Again back to 1 min, Hard 5.5 min, Good next step), then 1 day; Easy jumps straight to 4 days.
+     Review card: Hard = interval x 1.2, Good = (interval + half the days late) x ease, Easy = (interval + days late) x ease x 1.3, each at least a day more than the one before.
+     Ease (f, per mille like Anki's factor) starts at 2500: Again -200, Hard -150, Easy +150, never below 1300.
+     Again on a review card is a lapse: ease drops, the card relearns for 10 minutes, then comes back at 1 day and grows again from there at its lower ease.
+     Review intervals get Anki's small spread (fuzz), worked out from the card id and the day so the Kindle gives the same number.
+     Ratings from the old 1-3-7-14-28 ladder carry over: the gap they had becomes the interval, at 250% ease (srOf).
+     Good and Easy cannot be pressed on a review card before it is due; cards still in learning can be done early (Anki's learn ahead, 20 minutes).
+     The Kindle plugin (rmo_core.lua) copies all of this; keep them the same. Older ratings used 'shaky' (= again) and 'got' (= good). */
+  var SR = { learn: [1, 10], relearn: [10], grad: 1, easyGrad: 4, f: 2500, minF: 1300, max: 36500, ahead: 20, mature: 21 };
+  var HOWS = { again: 1, hard: 1, good: 1, easy: 1 };
+  function normHow(h) { return h === 'shaky' ? 'again' : h === 'got' ? 'good' : h; }
+  function srOf(s) {
+    if (!s) return null;
+    if (s.q) return s;
+    return { q: 'r', ivl: INT[Math.min(Math.max(+s.step || 0, 0), INT.length - 1)], f: SR.f, ls: 0, lapses: 0, due: s.due, last: s.last, r: normHow(s.r), t: s.t };
+  }
+  function srLearning(s) { return !!s && (s.q === 'l' || s.q === 'rl'); }
+  function srHash(x) { var h = 5381; for (var i = 0; i < x.length; i++) h = (h * 33 + x.charCodeAt(i)) % 4294967296; return h; }
+  function srFuzz(id, day, ivl) {
+    if (ivl < 2) return ivl;
+    var lo = 2, hi = 3;
+    if (ivl > 2) { var d = ivl < 7 ? Math.max(1, Math.floor(ivl * 0.25)) : ivl < 30 ? Math.max(2, Math.floor(ivl * 0.15)) : Math.max(4, Math.floor(ivl * 0.05)); lo = ivl - d; hi = ivl + d; }
+    return lo + Math.floor(srHash(id + '|' + day) / 4294967296 * (hi - lo + 1));
+  }
+  /* The next state of a card for one answer. now is ms, day is 'YYYY-MM-DD'. nofuzz gives the plain number for the button labels. */
+  function srNext(prev, how, id, now, day, nofuzz) {
+    var s = srOf(prev), st, ls;
+    function lrn(q, i, mins, ivl, f, lapses) { var at = now + Math.round(mins * 60000); return { q: q, ls: i, at: at, due: iso(new Date(at)), ivl: ivl, f: f, lapses: lapses }; }
+    function rev(ivl, f, lapses, min) { ivl = Math.max(1, ivl); if (!nofuzz) ivl = srFuzz(id, day, ivl); ivl = Math.min(SR.max, Math.max(ivl, min || 1)); return { q: 'r', ls: 0, ivl: ivl, f: f, lapses: lapses, due: addDays(day, ivl) }; }
+    function hardMins(steps, i) { return i > 0 ? steps[i] : steps.length > 1 ? (steps[0] + steps[1]) / 2 : Math.min(steps[0] * 1.5, steps[0] + 1440); }
+    if (!s || s.q === 'l') {
+      st = SR.learn; ls = s ? Math.min(+s.ls || 0, st.length - 1) : 0;
+      if (how === 'again') return lrn('l', 0, st[0], 0, SR.f, 0);
+      if (how === 'hard') return lrn('l', ls, hardMins(st, ls), 0, SR.f, 0);
+      if (how === 'good' && ls + 1 < st.length) return lrn('l', ls + 1, st[ls + 1], 0, SR.f, 0);
+      return rev(how === 'easy' ? SR.easyGrad : SR.grad, SR.f, 0);
+    }
+    var f = +s.f || SR.f, ivl = Math.max(1, +s.ivl || 1), lapses = +s.lapses || 0;
+    if (s.q === 'rl') {
+      st = SR.relearn; ls = Math.min(+s.ls || 0, st.length - 1);
+      if (how === 'again') return lrn('rl', 0, st[0], ivl, f, lapses);
+      if (how === 'hard') return lrn('rl', ls, hardMins(st, ls), ivl, f, lapses);
+      if (how === 'good' && ls + 1 < st.length) return lrn('rl', ls + 1, st[ls + 1], ivl, f, lapses);
+      return rev(how === 'easy' ? ivl + 1 : ivl, f, lapses);
+    }
+    var late = Math.max(0, diff(day, s.due));
+    if (how === 'again') return lrn('rl', 0, SR.relearn[0], 1, Math.max(SR.minF, f - 200), lapses + 1);
+    var hard = Math.max(ivl + 1, Math.floor(ivl * 1.2));
+    if (how === 'hard') return rev(hard, Math.max(SR.minF, f - 150), lapses, ivl + 1);
+    var good = Math.max(hard + 1, Math.floor((ivl + Math.floor(late / 2)) * f / 1000));
+    if (how === 'good') return rev(good, f, lapses, ivl + 1);
+    return rev(Math.max(good + 1, Math.floor((ivl + late) * f * 13 / 10000)), f + 150, lapses, ivl + 1);
+  }
+  /* "10 min", "1 day", "12 days", "2.1 mo", "1.3 yr" */
+  function srSpan(n, now) {
+    if (n.at && srLearning(n)) { var m = Math.max(0, (n.at - (now || Date.now())) / 60000); return m < 1 ? '<1 min' : m < 60 ? Math.round(m) + ' min' : Math.round(m / 60) + ' h'; }
+    var d = n.ivl;
+    if (d < 30) return d === 1 ? '1 day' : d + ' days';
+    if (d < 365) return (Math.round(d / 3) / 10) + ' mo';
+    return (Math.round(d / 36.5) / 10) + ' yr';
+  }
+  function srBack(s) { s = srOf(s); return srLearning(s) && s.at ? 'back in ' + srSpan(s) : backIn(s.due); }
   function itState(id) {
-    var s = S.items[id];
+    var s = srOf(S.items[id]);
     if (!s) return { k: 'new' };
+    if (srLearning(s) && s.at) return { k: s.at <= Date.now() ? 'due' : 'ok', s: s, lrn: true };
     return { k: diff(today(), s.due) >= 0 ? 'due' : 'ok', s: s };
   }
   var undo = null;
-  /* Four recall buttons. Again: back to the first rung (1 day). Hard: the same rung again. Good: up one rung. Easy: up two.
-     The ladder is INT (1, 3, 7, 14, 28 days). Good and Easy cannot be pressed before a card is due, so the spacing stays honest.
-     The Kindle plugin (rmo_core.lua) copies this rule; keep them the same. Older ratings used 'shaky' (= again) and 'got' (= good). */
-  var HOWS = { again: 1, hard: 1, good: 1, easy: 1 };
-  function normHow(h) { return h === 'shaky' ? 'again' : h === 'got' ? 'good' : h; }
-  function nextStep(prev, how) {
-    var p = prev || 0, top = INT.length - 1;
-    return how === 'again' ? 0 : how === 'hard' ? p : how === 'good' ? Math.min(p + 1, top) : Math.min(p + 2, top);
-  }
-  function previewTxt(id, how) {
-    var s = S.items[id], d = INT[nextStep(s ? s.step : 0, how)];
-    return d === 1 ? '1 day' : d + ' days';
-  }
-  /* Level of a card, worked out from its rating: new, weak (last answer was Again), learning (rung 0 to 1), young (rung 2 to 3), mature (rung 4 = 28 days). */
+  function previewTxt(id, how) { var now = Date.now(); return srSpan(srNext(S.items[id], how, id, now, today(), true), now); }
+  /* Level of a card: new, weak (last answer was Again), learning (in the minute steps), young (interval under 21 days), mature (21 days or more, as in Anki). */
   var LV = { new: 'New', weak: 'Weak', learning: 'Learning', young: 'Young', mature: 'Mature' };
   function levelOf(id) {
-    var s = S.items[id]; if (!s) return 'new';
-    if (s.r === 'again' || s.r === 'shaky') return 'weak';
-    var n = s.step || 0; return n >= 4 ? 'mature' : n >= 2 ? 'young' : 'learning';
+    var s = srOf(S.items[id]); if (!s) return 'new';
+    if (normHow(s.r) === 'again') return 'weak';
+    if (srLearning(s)) return 'learning';
+    return (+s.ivl || 0) >= SR.mature ? 'mature' : 'young';
   }
   function rate(id, how) {
     how = normHow(how); if (!HOWS[how]) return false;
     var st = itState(id);
-    if ((how === 'good' || how === 'easy') && st.k === 'ok') return false; // not due yet: cannot be marked known early
-    var n = nextStep(S.items[id] ? S.items[id].step : 0, how);
-    undo = { id: id, prev: S.items[id] ? JSON.parse(JSON.stringify(S.items[id])) : null, how: how, at: Date.now() };
-    S.items[id] = { step: n, due: addDays(today(), INT[n]), last: today(), r: how, t: Date.now() };
+    if ((how === 'good' || how === 'easy') && st.k === 'ok' && !st.lrn) return false; // review card not due yet: cannot be marked known early
+    var now = Date.now(), n = srNext(S.items[id], how, id, now, today());
+    undo = { id: id, prev: S.items[id] ? JSON.parse(JSON.stringify(S.items[id])) : null, how: how, at: now };
+    n.last = today(); n.r = how; n.t = now;
+    S.items[id] = n;
     save();
     return true;
   }
@@ -187,29 +241,38 @@
     else { delete S.items[undo.id]; S.dead[undo.id] = Date.now(); }
     undo = null; save();
   }
+  /* Revise order, as in Anki: cards in learning that are due now (oldest first), then due reviews, then new cards.
+     When nothing else is left, cards in learning due within 20 minutes are shown early (learn ahead). wait = cards in learning still to come back today. */
   function queue() {
-    var due = [], fresh = [];
+    var lrn = [], due = [], fresh = [], wait = [], now = Date.now();
     TOP.forEach(function (t) {
       var studied = (S.topics[t.id] || {}).studied;
       topicItems(t.id).forEach(function (x) {
         if (skipped(x.it.id)) return;
-        var k = itState(x.it.id).k;
-        if (k === 'due') due.push(x); else if (k === 'new' && studied) fresh.push(x);
+        var st = itState(x.it.id);
+        if (st.k === 'due') { if (st.lrn) { x.at = st.s.at; lrn.push(x); } else due.push(x); }
+        else if (st.k === 'new') { if (studied) fresh.push(x); }
+        else if (st.lrn) { x.at = st.s.at; wait.push(x); }
       });
     });
-    return { due: due, fresh: fresh, all: due.concat(fresh) };
+    function byAt(a, b) { return a.at - b.at; }
+    lrn.sort(byAt); wait.sort(byAt);
+    var d = lrn.concat(due);
+    if (!d.length && !fresh.length) { d = wait.filter(function (x) { return x.at <= now + SR.ahead * 60000; }); wait = wait.slice(d.length); }
+    return { due: d, fresh: fresh, all: d.concat(fresh), wait: wait };
   }
   function topicDueCount(tid) { return topicItems(tid).filter(function (x) { return !skipped(x.it.id) && itState(x.it.id).k === 'due'; }).length; }
   function tagFor(st, id) {
     if (st.k === 'new') return '<span class="tag">Not rated</span>';
     var lv = levelOf(id), lt = '<span class="tag lv-' + lv + '">' + LV[lv] + '</span>';
     if (st.k === 'due') return '<span class="tag due">Due</span>' + lt;
+    if (st.lrn) return lt + '<span class="tag">Back in ' + srSpan(st.s) + '</span>';
     return lt + '<span class="tag">Next ' + nice(st.s.due) + '</span>';
   }
   function KH(k) { return '<kbd class="kh" aria-hidden="true">' + k + '</kbd>'; }
   function rateButtons(id, keys) {
     var st = itState(id);
-    if (st.k === 'ok') return '<p class="src">Next review ' + nice(st.s.due) + '. You can mark it known again on that day, so the spacing stays honest.</p><button class="link" data-rate="again" data-it="' + id + '">I have forgotten this: bring it back tomorrow</button>';
+    if (st.k === 'ok' && !st.lrn) return '<p class="src">Next review ' + nice(st.s.due) + '. You can mark it known again on that day, so the spacing stays honest.</p><button class="link" data-rate="again" data-it="' + id + '">I have forgotten this: relearn it now</button>';
     function b(how, label, key) { return '<button class="b r-' + how + '" data-rate="' + how + '" data-it="' + id + '"><span>' + label + (keys ? KH(key) : '') + '</span><small>' + previewTxt(id, how) + '</small></button>'; }
     return '<div class="rate four">' + b('again', 'Again', '1') + b('hard', 'Hard', '2') + b('good', 'Good', '3') + b('easy', 'Easy', '4') + '</div>';
   }
@@ -623,7 +686,7 @@
     var btn = '<button class="undo-btn" data-act="undo">Undo</button>';
     if (undo.skip) return '<div class="undo" role="status"><span>Removed from Revise</span>' + btn + '</div>';
     var it = S.items[undo.id], hw = normHow(undo.how), got = hw === 'good' || hw === 'easy';
-    return '<div class="undo" role="status"><span><b class="' + (got ? 'u-got' : 'u-shaky') + '">' + ({ again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' }[hw] || hw) + '</b>' + (it ? ' \u00B7 ' + backIn(it.due) : '') + '</span>' + btn + '</div>';
+    return '<div class="undo" role="status"><span><b class="' + (got ? 'u-got' : 'u-shaky') + '">' + ({ again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' }[hw] || hw) + '</b>' + (it ? ' \u00B7 ' + srBack(it) : '') + '</span>' + btn + '</div>';
   }
   function shell(inner, cur) { return '<div class="app">' + sidebar(cur) + '<main class="main pg-' + (cur.page || 'x') + '"' + (cur.sys ? ' data-sys="' + cur.sys + '"' : '') + ' id="main">' + inner + '</main><button type="button" class="sideshow" data-side-toggle aria-label="Show the menu" title="Show the menu">' + IC_SIDE + '</button>' + tabbar(cur) + undoBar() + '</div>'; }
   function row(href, title, right, sub, sys) {
@@ -839,6 +902,7 @@
   }
   var optOpen = false, optFor = null;   // note or context box on Revise: false, 'note' or 'ctx'
   var later = [];   // cards sent to the back of today's queue, this page load only; they stay unrated
+  var rvCur = null, lrnTimer = null;   // the card on screen in Revise (kept first until it is rated or sent later); timer for the wait screen
   /* Study one level at a time: all, weak, learning, young, mature or new. Kept on this device only. */
   var revLevel = (function () { try { return localStorage.getItem('rmo-revlevel') || 'all'; } catch (e) { return 'all'; } })();
   function levelBar(all) {
@@ -887,14 +951,18 @@
     var q = queue(), every = q.all.slice();
     if (revLevel !== 'all') { q.all = q.all.filter(function (x) { return levelOf(x.it.id) === revLevel; }); q.due = q.due.filter(function (x) { return levelOf(x.it.id) === revLevel; }); q.fresh = q.fresh.filter(function (x) { return levelOf(x.it.id) === revLevel; }); }
     if (later.length) { var lo = {}; later.forEach(function (id, i) { lo[id] = i + 1; }); var ix = {}; q.all.forEach(function (x, i) { ix[x.it.id] = i; }); q.all.sort(function (a, b) { return (lo[a.it.id] || 0) - (lo[b.it.id] || 0) || ix[a.it.id] - ix[b.it.id]; }); }
-    var h = '<header class="head"><h1>Revise</h1>' + (q.all.length ? rtBlock(q) : '<p class="meta">' + (every.length ? 'Nothing at this level right now' : 'All caught up') + '</p>') + '</header>' + (every.length ? levelBar(every) : '');
+    if (rvCur) { var ci = -1; q.all.forEach(function (y, i) { if (ci < 0 && y.it.id === rvCur) ci = i; }); if (ci > 0) q.all.unshift(q.all.splice(ci, 1)[0]); } // a card already on screen stays there even if a card in learning comes due meanwhile
+    clearTimeout(lrnTimer);
+    if (!q.all.length && q.wait.length) lrnTimer = setTimeout(function () { if (route[0] === 'revise') render(); }, Math.max(1000, q.wait[0].at - SR.ahead * 60000 - Date.now() + 500));
+    var h = '<header class="head"><h1>Revise</h1>' + (q.all.length ? rtBlock(q) : '<p class="meta">' + (every.length ? 'Nothing at this level right now' : q.wait.length ? 'Nothing due right now' : 'All caught up') + '</p>') + '</header>' + (every.length ? levelBar(every) : '');
     if (!q.all.length && every.length) { return shell(h + '<p class="meta">Pick another level above, or All to see everything that is due.</p>', { page: 'revise' }); }
     if (!q.all.length) {
+      if (q.wait.length) { h += '<p class="meta">' + q.wait.length + (q.wait.length === 1 ? ' card is' : ' cards are') + ' still in learning. The next one comes back in ' + srSpan(srOf(S.items[q.wait[0].it.id])) + ' and shows here by itself (20 minutes early, as in Anki).</p>'; return shell(h, { page: 'revise' }); }
       h += '<p class="meta">Nothing to recall right now. Items you rate come back on their date. To add a topic, open it and press "Studied today".</p><p><a class="btn" href="#/topics">Browse topics</a></p>';
       return shell(h, { page: 'revise' });
     }
     var x = q.all[0], t = byId(x.tid), st = itState(x.it.id);
-    rtShown = x.it.id; if (optFor !== x.it.id) { optFor = x.it.id; optOpen = false; }
+    rvCur = x.it.id; rtShown = x.it.id; if (optFor !== x.it.id) { optFor = x.it.id; optOpen = false; }
     h += '<section class="flash" aria-live="polite"><p class="ctx"><a href="#/t/' + x.tid + '">' + esc(t.name) + '</a><span>' + SECT[x.it.g || 'Y'] + (x.it.p === 1 ? ', must know' : '') + (st.k === 'new' ? ', first time' : '') + '</span></p>' + (function () { var q = qSplit(x.it.t); return q.a.length ? '<h2 class="qh">' + esc(q.h) + '</h2><ul class="asks">' + q.a.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<h2>' + esc(q.h) + '</h2>'; })();
     if (hasNote(x.it.id)) h += '<div class="mynote"><b>Your note from last time</b>' + (noteOf(x.it.id) ? ': ' + esc(noteOf(x.it.id)) : '') + nimgStrip(x.it.id, false) + '</div>';
     if (!revealed) h += '<p class="meta">Say the answer to yourself first.</p><button class="btn primary big" data-act="reveal">Show answer' + KH('Space') + '</button><div class="ratebar">' + optBar(x, q, false) + '</div><i class="rbend"></i>';
@@ -1162,12 +1230,12 @@
       return;
     }
     if ((el = e.target.closest('[data-ctxt]'))) { var cid = el.getAttribute('data-ctxt'), cbx = document.querySelector('[data-ctx="' + cid + '"]'); if (cbx) setCtx(cid, cbx.value); ctxOpen[cid] = !ctxOpen[cid]; save(); keepScroll = true; render(); return; }
-    if ((el = e.target.closest('[data-later]'))) { optOpen = false; var lid = el.getAttribute('data-later'), nb2 = document.querySelector('[data-note="' + lid + '"]'); if (nb2) setNote(lid, nb2.value); later = later.filter(function (i) { return i !== lid; }); later.push(lid); revealed = false; keepScroll = false; save(); render(); return; }
+    if ((el = e.target.closest('[data-later]'))) { optOpen = false; var lid = el.getAttribute('data-later'), nb2 = document.querySelector('[data-note="' + lid + '"]'); if (nb2) setNote(lid, nb2.value); later = later.filter(function (i) { return i !== lid; }); later.push(lid); rvCur = null; revealed = false; keepScroll = false; save(); render(); return; }
     if ((el = e.target.closest('[data-skiprev]'))) { optOpen = false; var sid = el.getAttribute('data-skiprev'), son = !skipped(sid); S.skipRev[sid] = { on: son, t: Date.now() }; if (son) { undo = { id: sid, skip: true, at: Date.now() }; setTimeout(function () { var u = document.querySelector('.undo'); if (u && undo && undo.skip && Date.now() - undo.at >= 8000) u.remove(); }, 8100); } revealed = false; save(); keepScroll = route[0] !== 'revise'; render(); return; }
     if ((el = e.target.closest('[data-mkcase]'))) { optOpen = false; var mid = el.getAttribute('data-mkcase'), cur = S.caseReq[mid] && S.caseReq[mid].on; S.caseReq[mid] = { on: !cur, t: Date.now(), topic: el.getAttribute('data-tp') || '' }; var cb2 = document.querySelector('[data-ctx="' + mid + '"]'); if (cb2) setCtx(mid, cb2.value); save(); keepScroll = true; render(); return; }
     if ((el = e.target.closest('[data-rv]'))) { lockUntil = Date.now() + 350; var rid = el.getAttribute('data-rv'); openSet[rid] = !openSet[rid]; keepScroll = true; render(); return; }
     if ((el = e.target.closest('[data-lvl]'))) { revLevel = el.getAttribute('data-lvl'); try { localStorage.setItem('rmo-revlevel', revLevel); } catch (er) {} revealed = false; keepScroll = false; render(); return; }
-    if ((el = e.target.closest('[data-rate]'))) { var iid = el.getAttribute('data-it'); lockUntil = Date.now() + 700; var nb = document.querySelector('[data-note="' + iid + '"]'); if (nb) setNote(iid, nb.value); var cb = document.querySelector('[data-ctx="' + iid + '"]'); if (cb) setCtx(iid, cb.value); var wasNew = itState(iid).k === 'new'; if (!rate(iid, el.getAttribute('data-rate'))) { render(); return; } rtRated(iid, wasNew ? 'n' : 'd'); rtPublish(false); save(); setTimeout(function () { if (undo && Date.now() - undo.at >= 8000) { var u = document.querySelector('.undo'); if (u) u.remove(); } }, 8100); delete openSet[iid]; revealed = false; keepScroll = route[0] !== 'revise'; render(); return; }
+    if ((el = e.target.closest('[data-rate]'))) { var iid = el.getAttribute('data-it'); lockUntil = Date.now() + 700; var nb = document.querySelector('[data-note="' + iid + '"]'); if (nb) setNote(iid, nb.value); var cb = document.querySelector('[data-ctx="' + iid + '"]'); if (cb) setCtx(iid, cb.value); var wasNew = itState(iid).k === 'new'; if (!rate(iid, el.getAttribute('data-rate'))) { render(); return; } rvCur = null; rtRated(iid, wasNew ? 'n' : 'd'); rtPublish(false); save(); setTimeout(function () { if (undo && Date.now() - undo.at >= 8000) { var u = document.querySelector('.undo'); if (u) u.remove(); } }, 8100); delete openSet[iid]; revealed = false; keepScroll = route[0] !== 'revise'; render(); return; }
     if (e.target.closest('[data-side-toggle]')) { try { if (sideOff()) localStorage.removeItem('rmo-side'); else localStorage.setItem('rmo-side', 'off'); } catch (er) {} applySide(); return; }
     if ((el = e.target.closest('[data-fs-set]'))) { if (window.RMOFont) window.RMOFont.set(parseFloat(el.getAttribute('data-fs-set'))); keepScroll = true; render(); return; }
     if ((el = e.target.closest('[data-look-set]'))) { if (window.RMOLook) window.RMOLook.set(el.getAttribute('data-look-set')); keepScroll = true; render(); return; }

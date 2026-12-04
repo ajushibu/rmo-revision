@@ -91,7 +91,7 @@ function RMORevision:queue()
     if not cards then return nil end
     local s = self.settings
     local items = self:items()
-    return Core.filter(Core.queue(cards, s:readSetting("studied", {}), s:readSetting("skipRev", {}), items, Core.today()), items, s:readSetting("level", "all"))
+    return Core.filter(Core.queue(cards, s:readSetting("studied", {}), s:readSetting("skipRev", {}), items, Core.today(), os.time() * 1000), items, s:readSetting("level", "all"))
 end
 
 -- One tap on the menu item moves to the next level: all, weak, learning, young, mature, new
@@ -114,7 +114,9 @@ function RMORevision:startSession()
     local q = self:queue()
     if not q then self:say(_("No cards file found. Use Update cards (needs Wi-Fi) or copy cards.json into the plugin folder.")); return end
     if #q.all == 0 then
-        if not self.settings:readSetting("token") then self:say(_("No cards yet. Link to the app first: it tells the Kindle which topics you have started.")) else self:say(_("Nothing due. Sync now, or come back tomorrow.")) end
+        if not self.settings:readSetting("token") then self:say(_("No cards yet. Link to the app first: it tells the Kindle which topics you have started."))
+        elseif #q.wait > 0 then self:say(self:waitText(q))
+        else self:say(_("Nothing due. Sync now, or come back tomorrow.")) end
         return
     end
     self.done = 0
@@ -206,7 +208,8 @@ function RMORevision:showAnswer(e)
     local lv = Core.level(items, e.card.id)
     local title = string.format("%s   (%s)", e.topic, string.lower(Core.LEVEL_NAME[lv]))
     local status = string.lower(Core.LEVEL_NAME[lv]) .. "   " .. clock(self.sessSecs or 0)
-    local function lab(name, how) return string.format("%s %dd", name, Core.days(items, e.card.id, how)) end
+    local day, nowMs = Core.today(), os.time() * 1000
+    local function lab(name, how) return string.format("%s %s", name, Core.label(items, e.card.id, how, day, nowMs)) end
     self:card(e, status, Core.questionHtml(e.card.t, "q old") .. "<hr/>" .. Core.answerHtml(e.card.k), {
         { { text = lab(_("Again"), "again"), callback = function() self:rate(e, "again") end },
           { text = lab(_("Hard"), "hard"), callback = function() self:rate(e, "hard") end },
@@ -238,6 +241,12 @@ function RMORevision:rate(e, how)
     self:showQuestion()
 end
 
+-- Cards still in learning (minute steps) that come back later today
+function RMORevision:waitText(q)
+    local e = q.wait[1]
+    return string.format(_("%d card(s) still in learning. The next one comes back in %s (it shows 20 minutes early, as in Anki)."), #q.wait, Core.span(Core.srOf(self:items()[e.card.id]), os.time() * 1000))
+end
+
 function RMORevision:finish()
     if self.lapAt then self:lap(); self.lapAt = nil end
     self.settings:flush()
@@ -245,6 +254,8 @@ function RMORevision:finish()
     local n = 0
     for _ in pairs(self.settings:readSetting("pending", {})) do n = n + 1 end
     local msg = string.format(_("%d cards done in %s. Today: %d min."), self.done or 0, clock(self.sessSecs or 0), self:todayMinutes())
+    local wq = self:queue()
+    if wq and #wq.wait > 0 then msg = msg .. " " .. self:waitText(wq) end
     if n > 0 then
         if NetworkMgr:isOnline() and self.settings:readSetting("token") then self:syncNow(false); msg = msg .. " " .. _("Syncing…")
         else msg = msg .. " " .. string.format(_("%d ratings wait for Wi-Fi. Use Sync now."), n) end
