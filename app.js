@@ -631,7 +631,90 @@
     return shell(h, { page: 'system', sys: id });
   }
   function noteOf(id) { var n = S.notes[id]; return n && n.text ? n.text : ''; }
-  function setNote(id, text) { text = (text || '').trim(); if (text === noteOf(id)) return; S.notes[id] = { text: text, t: Date.now() }; }
+  function setNote(id, text) { text = (text || '').trim(); if (text === noteOf(id)) return; var im = noteImgs(id); S.notes[id] = im.length ? { text: text, t: Date.now(), img: im } : { text: text, t: Date.now() }; }
+  /* ---------- pictures in notes: private Supabase Storage bucket rmo-notes, path <uid>/<card>/<time>.jpg; S.notes[id].img holds the paths ---------- */
+  function noteImgs(id) { var n = S.notes[id]; return n && n.img && n.img.length ? n.img.slice() : []; }
+  function hasNote(id) { return !!(noteOf(id) || noteImgs(id).length); }
+  var NB = 'rmo-notes', NCACHE = 'rmo-note-imgs', NIMG = {};
+  function nKey(p) { return location.origin + '/__nimg/' + p; }
+  function nPath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+  function nimgLoad(p) {
+    if (NIMG[p]) return NIMG[p];
+    var open = ('caches' in window) ? caches.open(NCACHE).then(function (c) { return c.match(nKey(p)).then(function (r) { return { c: c, r: r }; }); }).catch(function () { return {}; }) : Promise.resolve({});
+    NIMG[p] = open.then(function (o) {
+      if (o.r) return o.r.blob();
+      if (!sess) throw new Error('signed out');
+      return fresh().then(function () { return fetch(SB + '/storage/v1/object/authenticated/' + NB + '/' + nPath(p), { headers: { apikey: SBK, Authorization: 'Bearer ' + sess.access_token } }); })
+        .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); if (o.c) o.c.put(nKey(p), res.clone()).catch(function () {}); return res.blob(); });
+    }).then(function (b) { return URL.createObjectURL(b); });
+    NIMG[p].catch(function () { delete NIMG[p]; });
+    return NIMG[p];
+  }
+  function hydrateImgs() {
+    document.querySelectorAll('img[data-npath]:not([src])').forEach(function (im) {
+      var p = im.getAttribute('data-npath');
+      nimgLoad(p).then(function (u) { im.src = u; }, function () { var w = im.closest('.nimg'); if (w) { w.classList.add('off'); w.setAttribute('aria-label', sess ? 'Picture could not load' : 'Sign in to see this picture'); } });
+    });
+  }
+  function nimgStrip(id, edit) {
+    var a = noteImgs(id); if (!a.length && !edit) return '';
+    var h = '<div class="nimgs">' + a.map(function (p) {
+      return '<span class="nimgw"><button type="button" class="nimg" data-nview="' + esc(p) + '" aria-label="Open your picture"><img data-npath="' + esc(p) + '" alt=""></button>' + (edit ? '<button type="button" class="nimgx" data-ndel="' + esc(p) + '" data-nid="' + esc(id) + '" aria-label="Remove this picture">&times;</button>' : '') + '</span>';
+    }).join('');
+    if (edit) h += '<label class="btn small nadd"><input type="file" accept="image/*" data-nadd="' + esc(id) + '"><span>Add picture</span></label><span class="nmsg" role="status"></span>';
+    return h + '</div>';
+  }
+  function shrink(file) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, hh = im.naturalHeight, k = Math.min(1, 1600 / Math.max(w, hh)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(hh * k));
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob(function (b) { if (b) ok(b); else no(new Error('This picture could not be read.')); }, 'image/jpeg', 0.82);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); no(new Error('This picture type cannot be read here. Try a screenshot or a JPEG.')); };
+      im.src = u;
+    });
+  }
+  function addNoteImg(id, file, input) {
+    var lab = input.closest('.nadd'), msg = lab && lab.parentNode.querySelector('.nmsg');
+    function say(t) { if (msg) msg.textContent = t; }
+    if (!sess) { say('Sign in under Settings to add pictures. They are kept in your account so every device sees them.'); input.value = ''; return; }
+    if (lab) { lab.classList.add('busy'); lab.lastChild.textContent = 'Adding picture...'; }
+    var nb = document.querySelector('[data-note="' + id + '"]'); if (nb) setNote(id, nb.value);
+    var p = sess.uid + '/' + id.replace(/[^A-Za-z0-9_-]/g, '_') + '/' + Date.now() + '.jpg', blob;
+    shrink(file).then(function (b) { blob = b; return fresh(); }).then(function () {
+      return fetch(SB + '/storage/v1/object/' + NB + '/' + nPath(p), { method: 'POST', headers: { apikey: SBK, Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: blob });
+    }).then(function (res) {
+      if (!res.ok) throw new Error(res.status === 413 ? 'That picture is too large.' : 'Could not save the picture (' + res.status + '). Check your connection and try again.');
+      NIMG[p] = Promise.resolve(URL.createObjectURL(blob));
+      if ('caches' in window) caches.open(NCACHE).then(function (c) { return c.put(nKey(p), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })); }).catch(function () {});
+      var n = S.notes[id] || {};
+      S.notes[id] = { text: n.text || '', t: Date.now(), img: (n.img || []).concat([p]) };
+      save(); keepScroll = true; render();
+    }).catch(function (e) {
+      if (lab) { lab.classList.remove('busy'); lab.lastChild.textContent = 'Add picture'; }
+      input.value = ''; say(e && e.message && !/^HTTP|Failed to fetch|NetworkError|Load failed/.test(e.message) ? e.message : 'Could not save the picture. Check your connection and try again.');
+    });
+  }
+  function delNoteImg(id, p) {
+    var nb = document.querySelector('[data-note="' + id + '"]'); if (nb) setNote(id, nb.value);
+    var n = S.notes[id] || {}, rest = (n.img || []).filter(function (x) { return x !== p; });
+    S.notes[id] = rest.length ? { text: n.text || '', t: Date.now(), img: rest } : { text: n.text || '', t: Date.now() };
+    save(); keepScroll = true; render();
+    if ('caches' in window) caches.open(NCACHE).then(function (c) { return c['delete'](nKey(p)); }).catch(function () {});
+    delete NIMG[p];
+    if (sess) fresh().then(function () { return fetch(SB + '/storage/v1/object/' + NB + '/' + nPath(p), { method: 'DELETE', headers: { apikey: SBK, Authorization: 'Bearer ' + sess.access_token } }); }).catch(function () {});
+  }
+  function viewNoteImg(p) {
+    var ov = document.createElement('div'); ov.className = 'nview'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Your picture');
+    ov.innerHTML = '<button type="button" class="btn nclose" data-nclose>Close</button><div class="nviewin"><img alt="Your picture"></div>';
+    document.body.appendChild(ov);
+    nimgLoad(p).then(function (u) { ov.querySelector('img').src = u; }, function () { ov.querySelector('.nviewin').innerHTML = '<p class="meta">This picture could not load. ' + (sess ? 'Check your connection.' : 'Sign in under Settings to see it.') + '</p>'; });
+    ov.addEventListener('click', function (e) { if (e.target.closest('[data-nclose]') || e.target === ov || e.target.classList.contains('nviewin')) ov.remove(); });
+    ov.querySelector('[data-nclose]').focus();
+  }
   /* Extra context the user adds to a card (ctx) and a request to turn a card into a case (caseReq). Both sync.
      The refresh (CASES.md) folds ctx into the card's answer and sets cx on the card; it writes a case with fromCard on it for each request. */
   var ctxOpen = {};
@@ -656,9 +739,9 @@
     if (op) h += '<label class="note"><span>Extra context that makes the answer make sense</span><textarea rows="3" data-ctx="' + id + '" placeholder="Why it works this way, an example, a link to something you already know. Claude will use it to rewrite the answer.">' + esc(txt) + '</textarea></label>';
     return h + '</div>';
   }
-  function noteLine(id) { var n = noteOf(id); if (!n) return ''; return '<span class="rownote"><b>Your note:</b> ' + esc(n.length > 110 ? n.slice(0, 110) + '...' : n) + '</span>'; }
+  function noteLine(id) { var n = noteOf(id); if (!n && noteImgs(id).length) n = '(picture)'; if (!n) return ''; return '<span class="rownote"><b>Your note:</b> ' + esc(n.length > 110 ? n.slice(0, 110) + '...' : n) + '</span>'; }
   function noteBox(id, label, keys) {
-    return '<label class="note"><span>' + label + (keys ? ' ' + KH('N') : '') + '</span><textarea rows="2" data-note="' + id + '" placeholder="What did you miss? Next time it shows before the answer.">' + esc(noteOf(id)) + '</textarea></label>';
+    return '<label class="note"><span>' + label + (keys ? ' ' + KH('N') : '') + '</span><textarea rows="2" data-note="' + id + '" placeholder="What did you miss? Next time it shows before the answer.">' + esc(noteOf(id)) + '</textarea></label>' + nimgStrip(id, true);
   }
   var cardFrom = null;
   function processedHighlights() {
@@ -669,8 +752,8 @@
   function pendingHighlights(tid) { var done = processedHighlights(); return S.highlights.filter(function (h) { return h.topic === tid && !done[h.id]; }); }
   function itemRow(x) {
     var it = x.it, st = itState(it.id), op = !!openSet[it.id];
-    var h = '<li class="item' + (op ? ' open' : '') + '"><button class="row" data-rv="' + it.id + '" aria-expanded="' + op + '"><span class="t"><span>' + esc(qSplit(it.t).h) + '</span>' + (qSplit(it.t).a.length ? '<em class="qa">' + esc(qSplit(it.t).a.join(' · ')) + '</em>' : '') + (function () { var bits = []; if (it.p === 1) bits.push('<b class="must">Must know</b>'); if (x.mine) bits.push('added by you'); if (it.from) bits.push('from your highlight'); if (noteOf(it.id)) bits.push('has your note'); return bits.length ? '<small>' + bits.join(', ') + '</small>' : ''; })() + '</span>' + (skipped(it.id) ? '<span class="tag">Not in Revise</span>' : tagFor(st, it.id)) + '</button>';
-    if (op) h += '<div class="ans">' + (noteOf(it.id) ? '<p class="mynote"><b>Your note:</b> ' + esc(noteOf(it.id)) + '</p>' : '') + '<div class="kbody">' + (it.k ? kfmt(it.k) : 'No key point written for this item.') + '</div>' + srcInfo(it) + kitLink(it.id, x.tid, 't') + noteBox(it.id, 'Your note') + ctxBlock(it.id, x.tid) + rateButtons(it.id) + (x.mine ? '<button class="link danger" data-delitem="' + it.id + '" data-tp="' + x.tid + '">Delete this item</button>' : '') + '</div>';
+    var h = '<li class="item' + (op ? ' open' : '') + '"><button class="row" data-rv="' + it.id + '" aria-expanded="' + op + '"><span class="t"><span>' + esc(qSplit(it.t).h) + '</span>' + (qSplit(it.t).a.length ? '<em class="qa">' + esc(qSplit(it.t).a.join(' · ')) + '</em>' : '') + (function () { var bits = []; if (it.p === 1) bits.push('<b class="must">Must know</b>'); if (x.mine) bits.push('added by you'); if (it.from) bits.push('from your highlight'); if (hasNote(it.id)) bits.push('has your note'); return bits.length ? '<small>' + bits.join(', ') + '</small>' : ''; })() + '</span>' + (skipped(it.id) ? '<span class="tag">Not in Revise</span>' : tagFor(st, it.id)) + '</button>';
+    if (op) h += '<div class="ans">' + (hasNote(it.id) ? '<div class="mynote"><b>Your note</b>' + (noteOf(it.id) ? ': ' + esc(noteOf(it.id)) : '') + nimgStrip(it.id, false) + '</div>' : '') + '<div class="kbody">' + (it.k ? kfmt(it.k) : 'No key point written for this item.') + '</div>' + srcInfo(it) + kitLink(it.id, x.tid, 't') + noteBox(it.id, 'Your note') + ctxBlock(it.id, x.tid) + rateButtons(it.id) + (x.mine ? '<button class="link danger" data-delitem="' + it.id + '" data-tp="' + x.tid + '">Delete this item</button>' : '') + '</div>';
     return h + '</li>';
   }
   function topic(id) {
@@ -726,7 +809,7 @@
     var h = '<div class="optbar" role="toolbar" aria-label="Card options">';
     if (revealed) {
       if (ki) h += it('', 'book', 'Kit', 'S', 'href="' + ki.href + '"', 'a', 'Study kit: where this is taught');
-      h += it(noteOf(id) ? 'on' : '', 'pen', 'Note', 'N', 'data-opt="note"', 0, 'What I missed');
+      h += it(hasNote(id) ? 'on' : '', 'pen', 'Note', 'N', 'data-opt="note"', 0, 'What I missed');
       h += it(ctxOf(id) ? 'on' : '', 'plus', 'Context', 'C', 'data-opt="ctx"', 0, 'Add context');
       if (made) h += it('on', 'cs', 'Case', 'M', 'disabled', 0, 'Case made');
       else h += it(req ? 'on' : '', 'cs', 'Case', 'M', 'data-mkcase="' + id + '" data-tp="' + x.tid + '"', 0, req ? 'Queued for a case, tap to undo' : 'Make this a case');
@@ -738,7 +821,7 @@
   function optSheet(x) {
     var id = x.it.id;
     var h = '<div class="optscrim" data-opt="close"></div><div class="optsheet" role="dialog" aria-modal="true" aria-label="' + (optOpen === 'note' ? 'What I missed' : 'Add context') + '"><button type="button" class="optgrip" data-opt="close" aria-label="Close"><i></i></button>';
-    if (optOpen === 'note') return h + '<div class="opthead"><b>What I missed</b></div><label class="note"><span>Next time this card shows your note before the answer</span><textarea rows="3" data-note="' + id + '" placeholder="What did you miss?">' + esc(noteOf(id)) + '</textarea></label><button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
+    if (optOpen === 'note') return h + '<div class="opthead"><b>What I missed</b></div><label class="note"><span>Next time this card shows your note before the answer</span><textarea rows="3" data-note="' + id + '" placeholder="What did you miss?">' + esc(noteOf(id)) + '</textarea></label>' + nimgStrip(id, true) + '<button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
     return h + '<div class="opthead"><b>Add context</b></div><label class="note"><span>Extra context that makes the answer make sense</span><textarea rows="3" data-ctx="' + id + '" placeholder="Why it works this way, an example, a link to something you already know. Claude will use it to rewrite the answer.">' + esc(ctxOf(id)) + '</textarea></label><button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
   }
   function optLines(x) {
@@ -761,7 +844,7 @@
     var x = q.all[0], t = byId(x.tid), st = itState(x.it.id);
     rtShown = x.it.id; if (optFor !== x.it.id) { optFor = x.it.id; optOpen = false; }
     h += '<section class="flash" aria-live="polite"><p class="ctx"><a href="#/t/' + x.tid + '">' + esc(t.name) + '</a><span>' + SECT[x.it.g || 'Y'] + (x.it.p === 1 ? ', must know' : '') + (st.k === 'new' ? ', first time' : '') + '</span></p>' + (function () { var q = qSplit(x.it.t); return q.a.length ? '<h2 class="qh">' + esc(q.h) + '</h2><ul class="asks">' + q.a.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<h2>' + esc(q.h) + '</h2>'; })();
-    if (noteOf(x.it.id)) h += '<p class="mynote"><b>Your note from last time:</b> ' + esc(noteOf(x.it.id)) + '</p>';
+    if (hasNote(x.it.id)) h += '<div class="mynote"><b>Your note from last time</b>' + (noteOf(x.it.id) ? ': ' + esc(noteOf(x.it.id)) : '') + nimgStrip(x.it.id, false) + '</div>';
     if (!revealed) h += '<p class="meta">Say the answer to yourself first.</p><button class="btn primary big" data-act="reveal">Show answer' + KH('Space') + '</button><div class="ratebar">' + optBar(x, q, false) + '</div><i class="rbend"></i>';
     else h += '<div class="answer kbody">' + (x.it.k ? kfmt(x.it.k) : 'No key point written for this item.') + '</div>' + srcInfo(x.it) + optLines(x) + '<div class="ratebar">' + rateButtons(x.it.id, true) + optBar(x, q, true) + '</div><i class="rbend"></i>';
     if (optOpen) h += optSheet(x);
@@ -894,6 +977,7 @@
     window.scrollTo(0, keepScroll ? y : 0);
     keepScroll = false;
     wire();
+    hydrateImgs();
     if (window.RMOFocus) window.RMOFocus.paint();
     rtTick(false);
   }
@@ -1005,6 +1089,9 @@
 
   var lockUntil = 0;
   app.addEventListener('click', function (e) {
+    var ni = e.target.closest('[data-nview]'); if (ni) { viewNoteImg(ni.getAttribute('data-nview')); return; }
+    var nd = e.target.closest('[data-ndel]');
+    if (nd) { if (nd.getAttribute('data-sure') !== '1') { nd.setAttribute('data-sure', '1'); nd.textContent = 'Remove'; nd.classList.add('sure'); setTimeout(function () { if (nd.isConnected) { nd.removeAttribute('data-sure'); nd.innerHTML = '&times;'; nd.classList.remove('sure'); } }, 3000); return; } delNoteImg(nd.getAttribute('data-nid'), nd.getAttribute('data-ndel')); return; }
     var el;
     if (Date.now() < lockUntil && e.target.closest('[data-rate],[data-rv],[data-act=reveal]')) { e.preventDefault(); return; }
     if ((el = e.target.closest('[data-srci]'))) { var sp = el.nextElementSibling, sh = sp.hidden; sp.hidden = !sh; el.setAttribute('aria-expanded', String(sh)); return; }
@@ -1075,6 +1162,7 @@
     }
   });
   app.addEventListener('change', function (e) {
+    var na = e.target.closest('[data-nadd]'); if (na) { if (na.files && na.files[0]) addNoteImg(na.getAttribute('data-nadd'), na.files[0], na); return; }
     var cx = e.target.closest('[data-ctx]'); if (cx) { setCtx(cx.getAttribute('data-ctx'), cx.value); save(); return; }
     var nt = e.target.closest('[data-note]'); if (nt) { setNote(nt.getAttribute('data-note'), nt.value); save(); return; }
     var c = e.target.closest('[data-rev]'); if (!c) return;
@@ -1095,6 +1183,7 @@
   /* Keyboard shortcuts on Revise: Space shows the answer, 1 or J = Again, 2 = Hard, 3 or K = Good, 4 = Easy, S = study kit, N = what I missed, C = context, M = make a case, L = bring back later, R = remove (the glass bar from optBar()), Esc closes the note or context box.
      Ignored while typing, with modifier keys, and on key repeat. Key hints show once a key is pressed, and hide on touch. */
   document.addEventListener('keydown', function (e) {
+    var nv = document.querySelector('.nview'); if (nv) { if (e.key === 'Escape') { e.preventDefault(); nv.remove(); } return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key && e.key.length === 1 || e.key === 'Escape' || e.key === 'Enter') document.documentElement.classList.add('kbd');
     if (route[0] !== 'revise' || (window.RMOFocus && window.RMOFocus.isOpen())) return;
