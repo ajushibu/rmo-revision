@@ -633,6 +633,7 @@
   window.addEventListener('scroll', rtActive, { passive: true });
   /* the answer bar shows its top shadow only while it floats over the card (stuck), not when it sits in place at the end */
   function rbStuck() { var rb = document.querySelector('.flash .ratebar'), e = rb && rb.nextElementSibling; if (rb && e) rb.classList.toggle('stuck', e.getBoundingClientRect().top > rb.getBoundingClientRect().bottom + 1); }
+  document.addEventListener('focusout', function (e) { if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) setTimeout(function () { window.scrollTo(window.scrollX, window.scrollY); rbStuck(); }, 60); }); // iPad/iPhone: after the keyboard closes, re-place the floating rating bar
   window.addEventListener('scroll', rbStuck, { passive: true }); window.addEventListener('resize', rbStuck);
   new MutationObserver(function () { rbStuck(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { rtTick(true); rtLast = null; var hs = rtLoad(); if (hs.owner === rtTab) { hs.beat = 0; rtSave(hs); } rtPublish(false); if (sess) syncNow(); } else { rtLast = performance.now(); rtActive(); } });
@@ -857,7 +858,7 @@
     var txt = ctxOf(id), it = cardItem(id), wait = txt && S.ctx[id].t > ((it && it.cx) || 0), op = !!ctxOpen[id];
     var made = caseMadeFor(id), req = S.caseReq[id] && S.caseReq[id].on;
     var h = '<div class="ctxblock">';
-    if (txt && !op) h += '<div class="mynote ctxline"><b class="ctxlab">Context</b>' + mdLite(txt) + (wait ? '<small>Claude will fold this into the answer at the next refresh.</small>' : '') + '</div>';
+    // context text shows only when Edit context is pressed
     h += '<div class="ctxbtns"><button class="link" data-edit="' + id + '">Edit card</button><button class="link" data-ctxt="' + id + '" aria-expanded="' + op + '">' + (op ? 'Close context' : txt ? 'Edit context' : 'Add context') + '</button>';
     if (made) h += '<span class="meta">Case made: ' + esc(made.title) + '</span>';
     else if (req) h += '<span class="meta">Queued for a case</span><button class="link" data-mkcase="' + id + '" data-tp="' + tid + '">Undo</button>';
@@ -954,11 +955,11 @@
     if (optOpen === 'edit') return '<div class="optscrim" data-opt="close"></div><div class="optsheet edsheet" role="dialog" aria-modal="true" aria-label="Edit card">' + editBody(x.it, 'data-opt="close"') + '</div>';
     var h = '<div class="optscrim" data-opt="close"></div><div class="optsheet" role="dialog" aria-modal="true" aria-label="' + (optOpen === 'note' ? 'What I missed' : 'Add context') + '"><button type="button" class="optgrip" data-opt="close" aria-label="Close"><i></i></button>';
     if (optOpen === 'note') return h + '<div class="opthead"><b>What I missed</b></div><label class="note"><span>Next time this card shows your note before the answer</span><textarea rows="3" data-note="' + id + '" placeholder="What did you miss?">' + esc(noteOf(id)) + '</textarea></label>' + nimgStrip(id, true) + '<button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
-    return h + '<div class="opthead"><b>Add context</b></div><label class="note"><span>Extra context that makes the answer make sense</span><textarea rows="3" data-ctx="' + id + '" placeholder="Why it works this way, an example, a link to something you already know. Claude will use it to rewrite the answer.">' + esc(ctxOf(id)) + '</textarea></label><button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
+    return h + '<div class="opthead"><b>Add context</b></div><label class="note"><span>Extra context that makes the answer make sense</span><textarea rows="3" data-ctx="' + id + '" placeholder="Why it works this way, an example, a link to something you already know. Claude will use it to rewrite the answer.">' + esc(ctxOf(id)) + '</textarea></label>' + (ctxOf(id) && S.ctx[id].t > ((cardItem(id) || {}).cx || 0) ? '<p class="meta">Claude will fold this into the answer at the next refresh.</p>' : '') + '<button type="button" class="btn primary" data-opt="close">Done' + KH('Esc') + '</button></div>';
   }
   function optLines(x) {
     var id = x.it.id, txt = ctxOf(id), it = cardItem(id), wait = txt && S.ctx[id].t > ((it && it.cx) || 0), made = caseMadeFor(id), req = S.caseReq[id] && S.caseReq[id].on, h = '';
-    if (txt) h += '<div class="mynote ctxline"><b class="ctxlab">Context</b>' + mdLite(txt) + (wait ? '<small>Claude will fold this into the answer at the next refresh.</small>' : '') + '</div>';
+    // Context is for Claude to fold into the card, so it is not shown on the card: the Context button opens it.
     if (made) h += '<p class="meta">Case made: ' + esc(made.title) + '</p>';
     else if (req) h += '<p class="meta">Queued for a case. <button class="link" data-mkcase="' + id + '" data-tp="' + x.tid + '">Undo</button></p>';
     return h;
