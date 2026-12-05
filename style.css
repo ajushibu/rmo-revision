@@ -58,7 +58,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- shell ---------- */
 .app { display: grid; grid-template-columns: calc(264px + (var(--fs, 1) - 1) * 150px) minmax(0, 1fr); min-height: 100vh; }
-.side { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; background: var(--pane); border-right: 1px solid var(--line); padding: 22px 0 0; display: flex; flex-direction: column; }
+.side { position: sticky; top: 0; height: 100vh; height: 100dvh; height: calc(100dvh + var(--vhfix, 0px)); overflow: hidden; background: var(--pane); border-right: 1px solid var(--line); padding: 22px 0 0; display: flex; flex-direction: column; }
 .sidetop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding-right: 12px; flex: none; }
 .sidehide, .sideshow { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border: 1px solid var(--line); border-radius: 10px; background: var(--pane); color: var(--mut); cursor: pointer; padding: 0; }
 .sidehide { border-color: transparent; background: none; margin-top: -8px; }
@@ -426,7 +426,7 @@ html.kbd .kh { display: inline-block; }
   .flash h2.qh { font-size: calc(20px * var(--fs,1)); margin: 10px 0 8px; }
   .flash .asks { font-size: calc(19px * var(--fs,1)); }
   .flash .answer { font-size: calc(17px * var(--fs,1)); }
-  .tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: color-mix(in srgb, var(--pane) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .tabs { display: flex; position: fixed; left: 0; right: 0; bottom: calc(0px - var(--vhfix, 0px)); z-index: 5; background: color-mix(in srgb, var(--pane) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
   .tabs a, .tabs .navfocus { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; border-radius: 12px; color: var(--mut); text-decoration: none; font-size: calc(12px * var(--fs,1)); font-weight: 600; }
   .tabs .ti { position: relative; display: inline-flex; }
   .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -546,11 +546,11 @@ html.kbd .kh { display: inline-block; }
 .tag.lv-mature { color: var(--good); background: var(--good-t); font-weight: 700; }
 
 /* Keep the four answer buttons on screen while a long card is read: they stick to the bottom of the view (above the tab bar on a phone). */
-.flash .ratebar { position: sticky; bottom: 10px; z-index: 4; background: var(--pane); padding: 10px 0 2px; margin: 12px 0 0; transition: box-shadow .15s; }
+.flash .ratebar { position: sticky; bottom: calc(10px - var(--vhfix, 0px)); z-index: 4; background: var(--pane); padding: 10px 0 2px; margin: 12px 0 0; transition: box-shadow .15s; }
 .flash .ratebar.stuck { box-shadow: 0 -12px 14px -10px color-mix(in srgb, var(--ink) 22%, transparent); }
 .rbend { display: block; height: 0; }
-@media (max-width: 760px) { .flash .ratebar { bottom: calc(60px + env(safe-area-inset-bottom)); } }
-@media (min-width: 761px) { .flash .ratebar { bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); } } /* iPad and desktop: floats flush with the screen bottom, so no answer text shows below it */
+@media (max-width: 760px) { .flash .ratebar { bottom: calc(60px + env(safe-area-inset-bottom) - var(--vhfix, 0px)); } }
+@media (min-width: 761px) { .flash .ratebar { bottom: calc(0px - var(--vhfix, 0px)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); } } /* iPad and desktop: floats flush with the screen bottom, so no answer text shows below it */
 
 .kitlink{margin:10px 0 2px}.kitlink a{display:inline-block;padding:8px 16px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;font-size:.92rem;background:var(--surface)}.kitlink a b{font-weight:600}.kitlink a:hover{border-color:var(--n-tint,var(--line))}
 
@@ -580,7 +580,7 @@ html[data-side="off"] .main { padding-top: 78px; }
 .obtn .kh { position: absolute; top: 3px; right: 5px; margin: 0; padding: 0 4px; font-size: calc(9px * var(--fs,1)); }
 .osep { flex: none; width: 1px; margin: 12px 4px; background: var(--line); }
 .optscrim { position: fixed; inset: 0; z-index: 40; background: rgba(5, 10, 12, .55); }
-.optsheet { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(640px, 100%); max-height: 88vh; overflow-y: auto; z-index: 41; box-sizing: border-box; padding: 6px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; border: 1px solid var(--line); border-bottom: 0; background: color-mix(in srgb, var(--raise) 82%, transparent); -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%); box-shadow: 0 -20px 50px rgba(0, 0, 0, .35); display: flex; flex-direction: column; gap: 12px; animation: optup .18s ease-out; }
+.optsheet { position: fixed; left: 50%; bottom: calc(0px - var(--vhfix, 0px)); transform: translateX(-50%); width: min(640px, 100%); max-height: 88vh; overflow-y: auto; z-index: 41; box-sizing: border-box; padding: 6px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; border: 1px solid var(--line); border-bottom: 0; background: color-mix(in srgb, var(--raise) 82%, transparent); -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%); box-shadow: 0 -20px 50px rgba(0, 0, 0, .35); display: flex; flex-direction: column; gap: 12px; animation: optup .18s ease-out; }
 @keyframes optup { from { transform: translate(-50%, 24px); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .optsheet { animation: none; } }
 .optgrip { align-self: stretch; height: 28px; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; }

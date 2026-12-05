@@ -633,23 +633,37 @@
   window.addEventListener('scroll', rtActive, { passive: true });
   /* the answer bar shows its top shadow only while it floats over the card (stuck), not when it sits in place at the end */
   function rbStuck() { var rb = document.querySelector('.flash .ratebar'), e = rb && rb.nextElementSibling; if (rb && e) rb.classList.toggle('stuck', e.getBoundingClientRect().top > rb.getBoundingClientRect().bottom + 1); }
-  /* iPad/iPhone home-screen app bug: after the on-screen keyboard closes, the screen height can stay shrunk by the keyboard's height until the app is restarted,
-     so the floating rating bar and the sidebar end partway up the screen (WebKit bugs 232239 and 254861). Fix: remember the tallest height seen for this width,
-     and after a text box loses focus, if the height is still short, hide and show the app once so the browser measures the screen again. */
-  var vhMax = {};
-  function vhNote() { var w = window.innerWidth; vhMax[w] = Math.max(vhMax[w] || 0, window.innerHeight); }
-  vhNote(); window.addEventListener('resize', vhNote); window.addEventListener('orientationchange', function () { setTimeout(vhNote, 400); });
-  function vhHeal() {
-    var a = document.activeElement;
-    if (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) return;          // keyboard is still up (moved to another box)
-    if ((vhMax[window.innerWidth] || 0) - window.innerHeight <= 4) { rbStuck(); return; }
-    var el = document.getElementById('app'), x = window.scrollX, y = window.scrollY;
-    if (!el) return;
-    el.style.display = 'none'; void el.offsetHeight; el.style.display = '';
-    window.scrollTo(x, y); rbStuck();
+  /* iPad/iPhone home-screen app bug: after the on-screen keyboard closes, the screen height can stay shrunk by the keyboard's height until the app is
+     force-quit, so the floating rating bar, the tab bar and the sidebar end partway up the screen (WebKit bugs 232239 and 254861). Fix, home-screen app only:
+     1. remember the tallest height seen for each screen width, on this device across launches (localStorage rmo-vhmax), because a reload while stuck starts short;
+     2. when the height is short of that and no text box is open, hide and show the app once so the browser measures again;
+     3. if it is still short, set --vhfix to the missing height so the rating bar, tab bar, sidebar and bottom sheets are placed against the real screen bottom. */
+  var vhMax = {}, vhStandalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  try { vhMax = JSON.parse(localStorage.getItem('rmo-vhmax') || '{}') || {}; } catch (e) { vhMax = {}; }
+  function vhTyping() { var a = document.activeElement; return !!(a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)); }
+  function vhGap() { return Math.round((vhMax[window.innerWidth] || 0) - window.innerHeight); }
+  function vhSet(px) { document.documentElement.style.setProperty('--vhfix', px + 'px'); }
+  function vhCheck(heal) {
+    if (!vhStandalone) return;
+    if (vhTyping()) { vhSet(0); return; }                                   // keyboard up: a short screen is right
+    var w = window.innerWidth;
+    if (window.innerHeight > (vhMax[w] || 0)) { vhMax[w] = window.innerHeight; try { localStorage.setItem('rmo-vhmax', JSON.stringify(vhMax)); } catch (e) {} }
+    var g = vhGap();
+    if (g > 4 && heal) {
+      var el = document.getElementById('app'), x = window.scrollX, y = window.scrollY;
+      if (el) { el.style.display = 'none'; void el.offsetHeight; el.style.display = ''; window.scrollTo(x, y); }
+      g = vhGap();
+    }
+    vhSet(g > 4 && g <= 700 ? g : 0);
+    rbStuck();
   }
-  document.addEventListener('focusout', function (e) { if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) { setTimeout(vhHeal, 140); setTimeout(vhHeal, 600); } });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(vhHeal, 300); });
+  vhCheck(false);
+  window.addEventListener('resize', function () { vhCheck(false); });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { vhCheck(false); }, 500); });
+  window.addEventListener('pageshow', function () { setTimeout(function () { vhCheck(true); }, 300); });
+  document.addEventListener('focusin', function (e) { if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) vhSet(0); });
+  document.addEventListener('focusout', function (e) { if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) { setTimeout(function () { vhCheck(true); }, 140); setTimeout(function () { vhCheck(true); }, 700); } });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { vhCheck(true); }, 300); });
   window.addEventListener('scroll', rbStuck, { passive: true }); window.addEventListener('resize', rbStuck);
   new MutationObserver(function () { rbStuck(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { rtTick(true); rtLast = null; var hs = rtLoad(); if (hs.owner === rtTab) { hs.beat = 0; rtSave(hs); } rtPublish(false); if (sess) syncNow(); } else { rtLast = performance.now(); rtActive(); } });
