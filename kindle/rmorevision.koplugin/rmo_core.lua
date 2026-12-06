@@ -26,9 +26,9 @@ function Core.mergeItems(resetAt, ...)
 end
 
 -- Anki's SM-2 with Anki's default settings: the same rules as srNext() in app.js (see the comment there). Keep them the same.
--- Learning steps 1 and 10 min, graduate at 1 day (Easy 4); ease per mille from 2500 (Again -200, Hard -150, Easy +150, min 1300);
+-- One learning step of 10 min (Again 10 min, Hard 15 min, Good 1 day, Easy 4 days); ease per mille from 2500 (Again -200, Hard -150, Easy +150, min 1300);
 -- a lapse relearns for 10 min and comes back at 1 day; review intervals get a fuzz made from the card id and the day.
-Core.SR = { learn = { 1, 10 }, relearn = { 10 }, grad = 1, easyGrad = 4, f = 2500, minF = 1300, max = 36500, ahead = 20, mature = 21 }
+Core.SR = { learn = { 10 }, relearn = { 10 }, grad = 1, easyGrad = 4, f = 2500, minF = 1300, max = 36500, ahead = 20, mature = 21 }
 local SR = Core.SR
 
 function Core.normHow(h)

@@ -145,7 +145,7 @@
     return out;
   }
   /* ---------- scheduling: Anki's SM-2 with Anki's default settings ----------
-     New card: learning steps 1 and 10 minutes (Again back to 1 min, Hard 5.5 min, Good next step), then 1 day; Easy jumps straight to 4 days.
+     New card: one learning step of 10 minutes (the user's choice, 6 Dec 2026: Good means "fine to see tomorrow"): Again 10 min, Hard 15 min, Good 1 day, Easy 4 days.
      Review card: Hard = interval x 1.2, Good = (interval + half the days late) x ease, Easy = (interval + days late) x ease x 1.3, each at least a day more than the one before.
      Ease (f, per mille like Anki's factor) starts at 2500: Again -200, Hard -150, Easy +150, never below 1300.
      Again on a review card is a lapse: ease drops, the card relearns for 10 minutes, then comes back at 1 day and grows again from there at its lower ease.
@@ -153,7 +153,7 @@
      Ratings from the old 1-3-7-14-28 ladder carry over: the gap they had becomes the interval, at 250% ease (srOf).
      Good and Easy cannot be pressed on a review card before it is due; cards still in learning can be done early (Anki's learn ahead, 20 minutes).
      The Kindle plugin (rmo_core.lua) copies all of this; keep them the same. Older ratings used 'shaky' (= again) and 'got' (= good). */
-  var SR = { learn: [1, 10], relearn: [10], grad: 1, easyGrad: 4, f: 2500, minF: 1300, max: 36500, ahead: 20, mature: 21 };
+  var SR = { learn: [10], relearn: [10], grad: 1, easyGrad: 4, f: 2500, minF: 1300, max: 36500, ahead: 20, mature: 21 };
   var HOWS = { again: 1, hard: 1, good: 1, easy: 1 };
   function normHow(h) { return h === 'shaky' ? 'again' : h === 'got' ? 'good' : h; }
   function srOf(s) {
