@@ -70,7 +70,7 @@
           corr_ins: X('A correction scale cannot switch off ketones.', { harmDose: [0, 1] })
         },
         ok: { text: 'At 00:15 the potassium is 3.9 and the pH 7.12. The insulin can start.', vit: { hr: 116, sbp: 108 }, facts: ['00:15: potassium 3.9, pH 7.12, glucose 24'] },
-        miss: { text: 'The potassium was not replaced, or the insulin went up early. At midnight the monitor shows ectopics and U waves: potassium 2.6.', vit: { rhythm: 'sinus+pvc+u', hr: 128 }, facts: ['Potassium 2.6, ectopics on the monitor'] } },
+        miss: { text: 'Part of the first-hour plan was missed. At midnight the potassium fell to 2.6, with ectopics on the monitor. Your registrar took over: fluids running, potassium replaced, insulin held. By 00:20 the potassium is back to 3.9.', vit: { rhythm: 'sinus', hr: 122 }, facts: ['Midnight: potassium 2.6 with ectopics; replaced, 3.9 by 00:20'] } },
       { label: 'Start the insulin', tag: 'dk-ins', time: '00:20', window: 'The next 3 hours',
         scene: 'Potassium 3.9, glucose 24, ketones 5.6, weight 60 kg. Your registrar says start the insulin. What do you order?',
         plan: PL(['none', ['reg'], 'Your registrar has the plan: update them at the next result.'], ['spo2ecg', ['q15'], 'Potassium is being replaced while insulin pushes it down: keep the ECG.'], ['h1', [], 'Glucose and ketones hourly, potassium at 1, 3 and 5 hours.']),
@@ -86,7 +86,7 @@
           bicarb: X('Not indicated in DKA.', { harmDose: [0, 1, 2] })
         },
         ok: { text: 'By 03:00 the glucose is 13, ketones 3.0, pH 7.21. The nurse asks whether to stop the insulin now the glucose is nearly normal.', vit: { hr: 104, rr: 24 }, facts: ['03:00: glucose 13, ketones 3.0, pH 7.21, potassium 4.3'] },
-        miss: { text: 'At 03:00 the ketones have barely moved (5.4) and the potassium is 3.1.', vit: { hr: 118, rr: 28 }, facts: ['03:00: ketones 5.4, potassium 3.1'] } },
+        miss: { text: 'Part of the insulin plan was missed. At 02:00 the ketones had barely moved (5.4) and the potassium was 3.1. Your registrar fixed the insulin and the potassium. By 03:00 the glucose is 13, ketones 3.0, pH 7.21.', vit: { hr: 110, rr: 26 }, facts: ['02:00: ketones 5.4, potassium 3.1; corrected by your registrar', '03:00: glucose 13, ketones 3.0, pH 7.21'] } },
       { label: 'The glucose is 13', tag: 'dk-glu', time: '03:00', window: 'Until the ketones clear',
         scene: 'Glucose 13, ketones 3.0, pH 7.21. The insulin is running. What do you change?',
         plan: PL(['none', ['reg'], 'Improving as expected: no new call.'], ['spo2ecg', ['q15'], 'Potassium still being replaced: keep the ECG.'], ['h1', [], 'Hourly glucose and ketones until the ketones are under 0.6.']),
@@ -98,7 +98,7 @@
           fluids_stop: X('She still needs fluid and potassium.')
         },
         ok: { text: 'At 08:00 the ketones are 0.4 and the bicarbonate 20. She wants breakfast.', vit: { hr: 90, rr: 16 }, facts: ['08:00: ketones 0.4, bicarbonate 20, glucose 8.1'] },
-        miss: { text: 'The insulin was cut or no glucose was added. By 05:00 the glucose is 3.9 or the ketones are back up to 4.1.', vit: { hr: 112, rr: 24 } } },
+        miss: { text: 'The insulin was not kept going with glucose. By 05:00 the ketones had climbed back to 4.1. Your registrar restarted the full insulin with glucose 10%. At 08:00 the ketones are finally 0.4 and the bicarbonate 20.', vit: { hr: 92, rr: 16 }, facts: ['05:00: ketones back up to 4.1; insulin restarted with glucose', '08:00: ketones 0.4, bicarbonate 20'] } },
       { label: 'Breakfast', tag: 'dk-off', time: '08:00', window: 'Coming off the drip',
         scene: 'Ketones 0.4, bicarbonate 20, eating breakfast. How do you come off the drip?',
         plan: PL(['none', [], 'Resolved: no call needed.'], ['routine', [], 'Off the drip and eating: routine obs.'], ['h4', ['h1'], 'Glucose before meals; check the plan before lunch.']),
@@ -158,7 +158,7 @@
           dka_ins: S('Not until the diagnosis is confirmed.', { harmDose: [2, 3] })
         },
         ok: { text: 'Ketones 4.8, pH 7.19, bicarbonate 11, base excess -14, potassium 4.4: euglycaemic DKA.', facts: ['Ketones 4.8, pH 7.19, base excess -14, potassium 4.4, glucose 9.2'] },
-        miss: { text: 'It was treated as an ileus. At 06:00 he is drowsy: pH 7.02, ketones 6.4.', vit: { hr: 124, rr: 32, sbp: 104 }, facts: ['06:00: pH 7.02, ketones 6.4'] } },
+        miss: { text: 'The ketones and gas were not checked at first. At 03:10 your registrar asked for them: ketones 5.6, pH 7.12, base excess -17, potassium 4.4. It is euglycaemic DKA, and worse for the delay.', vit: { hr: 120, rr: 30 }, facts: ['03:10: ketones 5.6, pH 7.12, base excess -17, potassium 4.4, glucose 9.2'] } },
       { label: 'Treat it', tag: 'dk-ins', time: '03:15', window: 'The next few hours',
         scene: 'Euglycaemic DKA. Glucose 9.2, potassium 4.4, weight 85 kg. What do you order?',
         plan: PL(['reg', ['icu'], 'DKA on a surgical ward: your registrar, and a monitored bed.'], ['spo2ecg', ['q15'], 'Insulin and potassium: continuous ECG.'], ['h1', [], 'Glucose and ketones hourly.']),
@@ -219,7 +219,7 @@
           gluc10: S('Glucose 46: no glucose.')
         },
         ok: { text: 'After 3 hours of fluid the glucose is 38 and the osmolality 350. Then it stops falling: 37, then 37.', vit: { hr: 98, sbp: 112 }, facts: ['07:30: glucose 37 and steady, osmolality 349, potassium 3.9'] },
-        miss: { text: 'Insulin at the DKA rate with fast fluids: the glucose is 19 by 08:00, osmolality 322, and she has a seizure.', vit: { hr: 120 }, facts: ['Seizure at 08:10'] } },
+        miss: { text: 'The first hours did not go to plan. Your registrar took over the fluids and stopped any insulin. By 07:30 the glucose is 37 and no longer falling.', vit: { hr: 108, sbp: 106 }, facts: ['07:30: glucose 37 and steady, osmolality 352, potassium 3.9'] } },
       { label: 'The glucose stops falling', tag: 'dk-ins', time: '07:30', window: 'The rest of the day',
         scene: 'Glucose steady at 37 despite fluids. Potassium 3.9. Weight 55 kg. What now?',
         plan: PL(['none', ['reg'], 'Going to plan: update your registrar on the round.'], ['q15', ['routine'], 'Still drowsy: close obs.'], ['h1', [], 'Glucose hourly; osmolality and sodium every few hours.']),
@@ -231,7 +231,7 @@
           gluc10: S('Not now. Add glucose only if it falls under 10 to 15 on insulin.')
         },
         ok: { text: 'The glucose falls about 4 an hour and settles at 12. By evening she is talking.' },
-        miss: { text: 'No insulin, or the DKA rate: the glucose either stays at 37 or drops too fast.' } }
+        miss: { text: 'The insulin plan was not right. Her glucose did not come down safely and she was still confused the next morning.' } }
     ] }
   }
   ];

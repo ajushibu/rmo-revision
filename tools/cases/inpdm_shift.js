@@ -55,7 +55,7 @@
           diab_team: G('Fine to involve them if the readings stay above 10.')
         },
         ok: { text: 'Next day: 4 pm glucose 11, 9 pm 10.', facts: ['Day 4: 4 pm 11, 9 pm 10'] },
-        miss: { text: 'Correction doses only: 21 again the next evening.' } },
+        miss: { text: 'Correction doses only: 21 again the next evening. The day team started morning isophane on day 5, and by day 7 her readings are 7 to 12.', facts: ['Day 5: isophane started by the day team'] } },
       { label: 'The steroid is coming off', tag: 'id-ster', time: '10:00', window: 'Discharge planning',
         scene: 'Day 7. Prednisolone is down to 20 mg and stops in 3 days. She is going home on isophane. What do you set up?',
         plan: PL(['none', [], 'A plan for discharge.'], ['routine', [], 'Routine obs.'], ['am', [], 'Review on tomorrow\'s round.']),
@@ -113,7 +113,7 @@
           dka_ins: S('Neither is unwell or ketotic: no insulin infusion now.', { harmDose: [0, 2, 3] })
         },
         ok: { text: '6 am: bed 4 glucose 7.4. Bed 9 ketones 1.4, base excess -3, glucose 8.8.', facts: ['Bed 9 at 6 am: ketones 1.4, base excess -3, glucose 8.8'] },
-        miss: { text: 'Bed 4 had no glargine: 6 am glucose 16, ketones 1.8. Bed 9\'s dapagliflozin was given again.' } },
+        miss: { text: 'Part of tonight\'s plan was missed. The night nurse caught the gap and called your registrar. At 6 am: bed 4 glucose 7.4. Bed 9 ketones 1.4, base excess -3, glucose 8.8.', facts: ['Bed 9 at 6 am: ketones 1.4, base excess -3, glucose 8.8'] } },
       { label: '6 am ketones', tag: 'id-call', time: '06:00', window: 'Before theatre',
         scene: 'Bed 9: ketones 1.4, base excess -3, glucose 8.8. He feels well. Theatre at 9. What do you do?',
         plan: PL(['reg', [], 'Ketosis on an SGLT2 inhibitor before surgery: the medical registrar and the anaesthetist decide.'], ['routine', ['q15'], 'Well: routine obs.'], ['h1', [], 'Recheck ketones before he goes to theatre.']),
@@ -165,9 +165,9 @@
           ketones: S('Type 2, well, not on an SGLT2 inhibitor: not needed now.')
         },
         ok: { text: 'Next day: 9 to 13 before meals, with two small correction doses.', facts: ['Day 3: 9 to 13 before meals'] },
-        miss: { text: 'Still 15 to 19 the next day on correction doses alone.' } },
-      { label: 'Day 3 review', tag: 'id-reg', time: '09:00', window: 'The ward round',
-        scene: 'Day 3: before meals 9 to 13, two correction doses yesterday. What do you do?',
+        miss: { text: 'Still 15 to 19 the next day on correction doses alone. The day team started basal insulin, and the following day he is 9 to 13 before meals.', facts: ['Basal insulin started by the day team'] } },
+      { label: 'The next review', tag: 'id-reg', time: '09:00', window: 'The ward round',
+        scene: 'Ward round: before meals 9 to 13, two correction doses yesterday. What do you do?',
         plan: PL(['none', [], 'Routine adjustment.'], ['routine', [], 'Routine obs.'], ['am', [], 'Review again tomorrow.']),
         orders: {
           drugchart: N('Review the readings and the corrections given; raise the basal if corrections are still needed (ADS: review daily).', { crit: true }),

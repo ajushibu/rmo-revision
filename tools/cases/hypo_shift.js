@@ -57,7 +57,7 @@
           cthead: S('Fix the glucose first; a scan only if he does not wake.')
         },
         ok: { text: 'He wakes within 5 minutes. Glucose 6.4, and he is hungry.', vit: { hr: 84 }, facts: ['01:30: glucose 6.4, awake'] },
-        miss: { text: 'Twenty minutes later he is still unrousable, glucose 1.6.', vit: { hr: 102 }, facts: ['Glucose 1.6 at 01:40'] } },
+        miss: { text: 'Twenty minutes later he was still unrousable, glucose 1.6. The nurse called your registrar, who gave IV glucose. He woke at 01:50 and ate a sandwich.', vit: { hr: 90 }, facts: ['01:40: glucose 1.6; IV glucose by your registrar', '01:50: awake, ate a sandwich'] } },
       { label: 'An hour later, 2.9 again', tag: 'hy-why', time: '02:30', window: 'The rest of the night',
         scene: 'He ate a sandwich, but an hour later the glucose is 2.9 again. What is the plan?',
         plan: PL(['reg', [], 'Repeated hypos on a sulfonylurea: your registrar should know.'], ['routine', ['q15'], 'Awake now: routine obs, with hourly glucose checks.'], ['h1', [], 'Hourly glucose overnight.']),
@@ -115,7 +115,7 @@
           glucagon: S('Not needed: he can swallow.', { harmDose: [2] })
         },
         ok: { text: 'Glucose 3.6 at 15 minutes; a second 15 g, then 7.2 after breakfast.', facts: ['07:40: glucose 7.2 after breakfast'] },
-        miss: { text: 'Nothing fast was given. At 07:30 he is drowsy, glucose 2.3.', vit: { hr: 112 } } },
+        miss: { text: 'No fast glucose was given. At 07:30 he was drowsy, glucose 2.3, and the nurse gave IV glucose. He recovered and ate breakfast.', facts: ['07:30: drowsy, glucose 2.3; IV glucose by the nurse', 'Recovered and ate breakfast'] } },
       { label: 'Tonight\'s glargine', tag: 'hy-why', time: '16:00', window: 'Before tonight\'s dose',
         scene: 'The nurse asks what to do about tonight\'s glargine. It was doubled last night for high readings.',
         plan: PL(['none', [], 'A chart change you can make.'], ['routine', [], 'Routine obs.'], ['am', ['h4'], 'Check the morning glucose and adjust.']),
@@ -166,7 +166,7 @@
           cthead: G('He fell and has liver disease: once the glucose is fixed, think about a head injury.')
         },
         ok: { text: 'Glucagon in, then a new cannula and IV glucose. He wakes, glucose 5.8.', facts: ['04:10: awake, glucose 5.8'] },
-        miss: { text: 'Treatment waited for a cannula. He fits again at 04:05.', vit: { hr: 124 } } },
+        miss: { text: 'Treatment waited for a cannula and he fitted again at 04:05. The MET team gave glucagon, then IV glucose. He woke at 04:30, glucose 5.6.', vit: { hr: 104 }, facts: ['04:05: second seizure; glucagon and IV glucose by the MET team', '04:30: awake, glucose 5.6'] } },
       { label: 'The next morning', tag: 'hy-why', time: '08:00', window: 'The next 48 hours',
         scene: 'He is stable, eating a little. He has basal insulin charted tonight. What do you hand over?',
         plan: PL(['none', ['reg'], 'Stable now: hand over the plan.'], ['routine', [], 'Routine obs.'], ['h4', ['h1'], 'Frequent glucose checks for the next 24 to 48 hours.']),
