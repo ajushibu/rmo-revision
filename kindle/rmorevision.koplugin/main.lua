@@ -35,6 +35,7 @@ local function exists(p) return p and lfs.attributes(p, "mode") == "file" end
 function RMORevision:init()
     self.settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/rmorevision.lua")
     self.cardsFile = DataStorage:getSettingsDir() .. "/rmorevision_cards.json"
+    self:recoverFromBackup()
     self.ui.menu:registerToMainMenu(self)
     -- lets you pick "RMO Revision: start revising" under Settings > Taps and gestures
     local ok, Dispatcher = pcall(require, "dispatcher")
@@ -44,6 +45,28 @@ function RMORevision:init()
                 title = _("RMO Revision: start revising"), general = true, filemanager = true })
         end)
     end
+end
+
+-- Runs once. Until 6 Dec 2026 the server dropped every Anki-style rating without an error, and the
+-- Kindle then cleared them. KOReader keeps a backup copy of this settings file (rmorevision.lua.old);
+-- any rating in it that is newer than what the Kindle now holds goes back into the queue to send.
+function RMORevision:recoverFromBackup()
+    local s = self.settings
+    if s:readSetting("recovered_push_fix") ~= nil then return end
+    local ok, old = pcall(dofile, DataStorage:getSettingsDir() .. "/rmorevision.lua.old")
+    local n = 0
+    if ok and type(old) == "table" and type(old.pending) == "table" then
+        local have = self:items()
+        local pending = s:readSetting("pending", {})
+        for id, it in pairs(old.pending) do
+            local t = type(it) == "table" and tonumber(it.t) or 0
+            local cur = have[id]
+            if t > 0 and not (cur and (tonumber(cur.t) or 0) >= t) then pending[id] = it; n = n + 1 end
+        end
+        if n > 0 then s:saveSetting("pending", pending) end
+    end
+    s:saveSetting("recovered_push_fix", n); s:flush()
+    if n > 0 then self.recovered = n end
 end
 
 function RMORevision:onRMORevisionStart() self:startSession(); return true end
@@ -365,10 +388,25 @@ function RMORevision:syncNow(verbose)
         for id, t in pairs(d.topics or {}) do if type(t) == "table" and type(t.studied) == "string" and t.studied ~= "" then studied[id] = t.studied end end
         s:saveSetting("studied", studied)
         s:saveSetting("skipRev", d.skipRev or {})
-        if pushed then s:saveSetting("pending", {}) end
+        -- Clear a rating only once the server shows it back; anything it did not keep stays here to send again.
+        local kept, left = {}, 0
+        if pushed then
+            local srv, resetAt = d.kindle or {}, tonumber(d.resetAt) or 0
+            for id, it in pairs(pending) do
+                local t, st = tonumber(it.t) or 0, srv[id]
+                if t >= resetAt and not (type(st) == "table" and (tonumber(st.t) or 0) >= t) then kept[id] = it; left = left + 1 end
+            end
+            s:saveSetting("pending", kept)
+        end
         s:saveSetting("last_sync", os.date("%Y-%m-%d %H:%M"))
         s:flush()
-        if verbose then self:say(string.format(_("Synced. %s"), self:revisionLabel()) .. (self.unverified and ("\n" .. _("(HTTPS certificates were not checked on this device.)")) or "")) end
+        local note = ""
+        if self.recovered and pushed then note = "\n" .. string.format(_("%d ratings from before the sync fix were recovered and sent."), self.recovered); self.recovered = nil end
+        if left > 0 then
+            self:say(string.format(_("The server did not keep %d rating(s). They stay on this Kindle and will be sent again at the next sync."), left) .. note)
+        elseif verbose or note ~= "" then
+            self:say(string.format(_("Synced. %s"), self:revisionLabel()) .. note .. (self.unverified and ("\n" .. _("(HTTPS certificates were not checked on this device.)")) or ""))
+        end
     end)
 end
 
