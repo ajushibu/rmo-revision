@@ -7,7 +7,7 @@ rate: { n: "Rate control choices", tab: "drill", r: "Stable and good LV function
 toe: { n: "The 48-hour rule", tab: "cv", r: "AF over 48 hours or of unknown duration: do not cardiovert unless left atrial thrombus is excluded by TOE (or you have anticoagulated for weeks first). Chemical conversion carries the same risk as a shock." },
 post: { n: "Anticoagulation after cardioversion", tab: "cv", r: "Anticoagulate for at least 4 weeks (standard teaching; confirm in eTG), then continue by CHA2DS2-VA. Sinus rhythm does not remove the stroke risk." },
 unstable: { n: "Recognising unstable AF", tab: "drill", r: "Hypotension, confusion, ischaemic chest pain or acute pulmonary oedema caused by the rate means urgent synchronised electrical cardioversion. Do not wait for a TOE or anticoagulation." },
-shock: { n: "Doing the shock", tab: "aus", r: "Pads on, sedation per protocol with senior or anaesthetic help, synchronise to the R wave, start around 100 J biphasic and escalate (the Queensland ambulance protocol uses 100, 150, 200 J). Follow your hospital device protocol." },
+shock: { n: "Doing the shock", tab: "aus", r: "Pads on, sedation per protocol with senior or anaesthetic help, synchronise to the R wave, start around 100 J biphasic and escalate. Follow your hospital device protocol." },
 chem: { n: "Choosing the cardioversion drug", tab: "cv", r: "Flecainide only without LV systolic dysfunction, moderate LVH or coronary disease, with an AV-nodal blocker given first. Otherwise amiodarone (2018 Australian AF guideline). Not a sequence: the heart decides." },
 wpw: { n: "Pre-excited AF", tab: "drill", r: "Irregular, wide, very fast rhythm in a young person, with a delta wave on an old ECG: no AV-nodal blockers (adenosine, verapamil, diltiazem, beta-blockers, digoxin). Pads on, call your senior and cardiology; electrical cardioversion is the safe default. This is standard teaching; I did not find it in the Australian sources I read." }
 };
@@ -82,7 +82,7 @@ decisions: [
 { q: "harm", t: "More diltiazem", fb: "Diltiazem is contraindicated in LV systolic dysfunction and will lower the BP further." }
 ] },
 { tag: "shock", scene: "Pads are on. How do you deliver the shock?", opts: [
-{ q: "best", t: "Sedation per protocol with the anaesthetic or ICU team, synchronised mode on (check the sync markers sit on the R wave), start about 100 J biphasic and escalate per protocol", vit: { rhythm: 'sinus', hr: 88, sbp: 104, dbp: 62, spo2: 94, rr: 22 }, reveal: ["Sinus rhythm restored: HR 88, BP 104/62"], fb: "Sinus rhythm after one shock. In Queensland the ambulance protocol steps 100, 150, 200 J. Follow your hospital device protocol." },
+{ q: "best", t: "Sedation per protocol with the anaesthetic or ICU team, synchronised mode on (check the sync markers sit on the R wave), start about 100 J biphasic and escalate per protocol", vit: { rhythm: 'sinus', hr: 88, sbp: 104, dbp: 62, spo2: 94, rr: 22 }, reveal: ["Sinus rhythm restored: HR 88, BP 104/62"], fb: "Sinus rhythm after one shock. Follow your hospital device protocol." },
 { q: "ok", t: "Synchronised shock at 200 J straight away", vit: { rhythm: 'sinus', hr: 90, sbp: 102, dbp: 60, spo2: 94, rr: 22 }, reveal: ["Sinus rhythm restored: HR 90, BP 102/60"], fb: "It works, but start lower and escalate, so you use the least energy needed." },
 { q: "poor", t: "Wait for a TOE before you shock", fb: "She is unstable. Do not delay for a TOE. Her sinus rhythm 36 hours ago also puts onset under 48 hours." },
 { q: "harm", t: "Unsynchronised 200 J: there is no time to sync", fb: "A shock on a T wave can trigger VF. Synchronisation takes a button press." }
@@ -143,7 +143,7 @@ decisions: [
 { q: "poor", t: "Wait for a TOE", fb: "Never delay a shock for TOE when the patient is unstable." }
 ] },
 { tag: "shock", scene: "The anaesthetist is sedating him. You have the defibrillator. How do you set it up?", opts: [
-{ q: "best", t: "Synchronised mode on, check the sync markers sit on each R wave, start around 100 J biphasic and escalate per protocol", fb: "Least energy that works, stepped up if needed. In Queensland the ambulance protocol steps 100, 150, 200 J; follow your hospital device protocol." },
+{ q: "best", t: "Synchronised mode on, check the sync markers sit on each R wave, start around 100 J biphasic and escalate per protocol", fb: "Least energy that works, stepped up if needed.; follow your hospital device protocol." },
 { q: "ok", t: "Synchronised 200 J for the first shock", fb: "Same as last time: it may work, but start lower and escalate." },
 { q: "harm", t: "Unsynchronised shock to save time", fb: "A shock on the T wave can cause VF. Sync is one button." }
 ] },

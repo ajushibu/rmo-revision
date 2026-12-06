@@ -143,8 +143,8 @@ window.WARD = {
           review: { best: ['m20'], ok: ['m5'], why: 'Recheck him, and the gas, about 20 minutes after the oxygen change.' }
         },
         orders: {
-          o2: { q: 'need', d: [0, 2], harmDose: [3, 4], crit: true, why: 'Controlled oxygen to 88 to 92% by prongs or a 28% Venturi (TSANZ, NSW ACI).' },
-          abg: { q: 'need', crit: true, alt: ['vbg'], why: 'An arterial gas now: drowsy COPD on oxygen (COPD-X summary, NSW ACI).' },
+          o2: { q: 'need', d: [0, 2], harmDose: [3, 4], crit: true, why: 'Controlled oxygen to 88 to 92% by prongs or a 28% Venturi (TSANZ).' },
+          abg: { q: 'need', crit: true, alt: ['vbg'], why: 'An arterial gas now: drowsy COPD on oxygen (COPD-X summary).' },
           vbg: { q: 'good', why: 'A venous gas shows pH and CO2, but an arterial gas is the standard here.' },
           drugchart: { q: 'need', why: 'Oxycodone 10 mg at 01:00 is adding to the drowsiness.' },
           gcs: { q: 'good', why: 'Track his conscious level.' },
@@ -170,11 +170,11 @@ window.WARD = {
           review: { best: ['h1'], ok: ['m20'], why: 'Repeat the gas about an hour after starting NIV.' }
         },
         orders: {
-          niv: { q: 'need', crit: true, why: 'Respiratory acidosis (pH under 7.35 with a high CO2) despite treatment: NIV lowers death in a COPD flare (NSW ACI). Your hospital may use a different pH cut-off.' },
+          niv: { q: 'need', crit: true, why: 'Respiratory acidosis (pH under 7.35 with a high CO2) despite treatment: NIV lowers death in a COPD flare. Your hospital may use a different pH cut-off.' },
           limits: { q: 'need', why: 'Before NIV: if it fails, is he for intubation? Decide now, with him if he can.' },
           salb_neb: { q: 'need', d: [2], why: 'Bronchodilator, driven by air with prong oxygen alongside, so you do not give him high oxygen through the neb.' },
           ipra_neb: { q: 'good', d: [1], why: 'Ipratropium 500 micrograms nebulised.' },
-          pred: { q: 'need', d: [2], why: 'Prednisolone 30 to 50 mg daily for 5 days (eTG; NSW ACI 40 to 50 mg).' },
+          pred: { q: 'need', d: [2], why: 'Prednisolone 30 to 50 mg daily for 5 days (eTG).' },
           abg: { q: 'good', alt: ['vbg'], why: 'Repeat the gas about an hour after starting NIV.' },
           o2: { q: 'good', d: [0, 2], harmDose: [3, 4], why: 'Keep oxygen at 88 to 92%.' },
           cpap: { q: 'skip', why: 'CPAP does not help him blow off CO2. BiPAP does.' },
@@ -448,7 +448,7 @@ window.WARD = {
           review: { best: ['m20'], ok: ['m5'], why: 'Recheck her and repeat the gas about 30 minutes after the change.' }
         },
         orders: {
-          o2: { q: 'need', d: [0, 2], harmDose: [3, 4], crit: true, why: 'Controlled oxygen to 88 to 92% by prongs or a 28% Venturi (TSANZ, NSW ACI).' },
+          o2: { q: 'need', d: [0, 2], harmDose: [3, 4], crit: true, why: 'Controlled oxygen to 88 to 92% by prongs or a 28% Venturi (TSANZ).' },
           salb_neb: { q: 'need', d: [2], why: 'Keep the bronchodilator, but drive the neb with air and run prong oxygen alongside, so she is not given 8 L of oxygen every 2 hours.' },
           ipra_neb: { q: 'good', d: [1], why: 'Ipratropium 500 micrograms, also driven by air.' },
           salb_mdi: { q: 'good', why: 'A puffer and spacer avoids the driving-gas problem altogether, if she can use it.' },
@@ -476,7 +476,7 @@ window.WARD = {
           review: { best: ['h1'], ok: ['m20'], why: 'Repeat the gas about an hour after starting NIV.' }
         },
         orders: {
-          niv: { q: 'need', crit: true, why: 'pH under 7.35 with a high CO2 despite treatment: NIV lowers death in a COPD flare (COPD-X, NSW ACI). Your hospital may use a different pH cut-off.' },
+          niv: { q: 'need', crit: true, why: 'pH under 7.35 with a high CO2 despite treatment: NIV lowers death in a COPD flare (COPD-X). Your hospital may use a different pH cut-off.' },
           limits: { q: 'need', why: 'Before NIV: if it fails, is she for intubation and ICU? Ask her now, while she can answer.' },
           salb_neb: { q: 'need', d: [2], why: 'Keep the bronchodilator going, air-driven. On NIV it can go in-line or between sessions.' },
           ipra_neb: { q: 'good', d: [1], why: 'Ipratropium 500 micrograms.' },

@@ -268,7 +268,7 @@
         o('ok', 'Simple cystitis: an oral antibiotic tonight', 'Right organ, wrong severity. He is septic: IV antibiotics, cultures and fluid.'),
         o('harm', 'Paracetamol and review on the morning round', 'Sepsis with a BP of 96 cannot wait until morning.')] },
       { tag: 'uti-treat', scene: 'How do you get the urine sample, and what comes before the first dose?', opts: [
-        o('best', 'Blood cultures, lactate, UEC and FBC. Change the catheter (it has been in for weeks) and take the sample from the new one. Then the IV antibiotic within the hour, a measured bolus, and a strict fluid balance chart', 'An old catheter is coated in a biofilm, so a sample from it grows the biofilm, not the infection (NSW Health catheter guideline). Do not let the change delay the antibiotic.'),
+        o('best', 'Blood cultures, lactate, UEC and FBC. Change the catheter (it has been in for weeks) and take the sample from the new one. Then the IV antibiotic within the hour, a measured bolus, and a strict fluid balance chart', 'An old catheter is coated in a biofilm, so a sample from it grows the biofilm, not the infection. Do not let the change delay the antibiotic.'),
         o('poor', 'Take the sample from the drainage bag', 'Bag urine has sat for hours and grows anything. Never culture from the bag.'),
         o('ok', 'Antibiotic first, then cultures from the old catheter', 'The antibiotic must not wait, but a sample from a 5-week-old catheter shows the biofilm. Change it first if that does not delay the antibiotic.'),
         o('harm', 'Dipstick the urine to decide whether to treat', 'A dipstick is almost always positive with a long-term catheter, and it does not change what this septic man needs.')] },
@@ -278,7 +278,7 @@
         o('poor', 'Stay on IV until the course is finished', 'He meets the switch criteria: afebrile, eating, sensitive organism.'),
         o('harm', 'Amoxicillin, because it is cheap', 'The E. coli is resistant to it.')] },
       { tag: 'uti-follow', scene: 'The nurse asks: should he get an antibiotic every time his catheter is changed, and should we send a urine culture before he goes home to check it has cleared?', opts: [
-        o('best', 'No to both. Antibiotics are not given routinely at a catheter change, and a culture from a long-term catheter will always grow something. Culture again only if he has symptoms', 'NSW Health catheter guideline: no antibiotic prophylaxis at catheter placement, removal or replacement; no routine urine cultures in catheterised patients.'),
+        o('best', 'No to both. Antibiotics are not given routinely at a catheter change, and a culture from a long-term catheter will always grow something. Culture again only if he has symptoms', 'No antibiotic prophylaxis at catheter placement, removal or replacement; no routine urine cultures in catheterised patients.'),
         o('poor', 'Yes to both, to be safe', 'Prophylaxis breeds resistance, and a "test of cure" culture leads to treating bacteriuria.'),
         o('poor', 'A culture before discharge, but no prophylaxis', 'The culture will grow the biofilm and push someone to treat it.'),
         o('harm', 'Long-term low-dose trimethoprim to stop it coming back', 'Not routine: resistance and side effects without proven benefit. Fixing the retention is the real prevention.')] }
@@ -291,7 +291,7 @@
         plan: PL(['reg', ['met'], 'Tell your registrar: sepsis with a low BP.'], ['q15', ['spo2ecg'], 'Observations every 15 minutes until the BP responds.'], ['m20', ['h1'], 'Look again within 20 to 30 minutes, after the first bolus.']),
         orders: {
           bcult: N('Blood cultures before the antibiotic.', { crit: true }), lactate: N('Lactate: it sets how sick he is and how hard to push.'),
-          idc: N('Change the catheter: it has been in 5 weeks. A sample from the old one grows its biofilm (NSW Health catheter guideline).'),
+          idc: N('Change the catheter: it has been in 5 weeks. A sample from the old one grows its biofilm.'),
           urine_mcs: N('Urine culture from the new catheter, never from the bag.'),
           uec: N('Creatinine and potassium: it was already up this morning.'), fbc: G('Full blood count.'), crp: G('CRP.'),
           ceftri: N('An IV antibiotic within the hour, per eTG and your hospital protocol (gentamicin for no more than 48 hours, or ceftriaxone).', { alt: ['gent', 'amp'] }),

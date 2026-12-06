@@ -46,13 +46,13 @@
         scene: 'Potassium 7.4, wide QRS, HR 44, anuric dialysis patient. What do you order?',
         first: ['ca_gluc'], firstWhy: 'Protect the heart first. It does not lower the potassium but it buys time.',
         plan: PL(['reg', ['met', 'icu'], 'ECG changes with bradycardia: get a senior now.'], ['spo2ecg', [], 'Continuous ECG: you need to see the rhythm.'], ['m5', [], 'Repeat the ECG 5 to 10 minutes after the calcium.']),
-        orders: { kcl: X('Potassium is already high.'), ca_gluc: N('Calcium gluconate 10 mL of 10% over 2 to 3 minutes, on a monitor, for ECG changes (NSW and Queensland).', { d: [0], crit: true }),
+        orders: { kcl: X('Potassium is already high.'), ca_gluc: N('Calcium gluconate 10 mL of 10% over 2 to 3 minutes, on a monitor, for ECG changes.', { d: [0], crit: true }),
           ecg: N('A 12-lead ECG, repeated 5 to 10 minutes after the calcium.'),
-          insulin_k: N('Shift the potassium: 10 units in 50 mL glucose 50% over 30 minutes (NSW), or 5 units with 50 mL glucose 50% over 5 minutes in kidney failure (Queensland).', { d: [0, 1], harmDose: [2, 3, 4] }),
+          insulin_k: N('Shift the potassium: 10 units Actrapid in 50 mL of glucose 50% over 30 minutes, with glucose checks every 30 minutes for 2 hours.', { d: [0, 1], harmDose: [2, 3, 4] }),
           bsl: N('Glucose before the insulin, then every 30 minutes for 2 hours.'),
           uec: N('Repeat the potassium on a gas sample or lab.'), vbg: G('A gas gives a fast potassium and bicarbonate.'),
           ivc: G('A large vein for the calcium.'),
-          salb_k: G('An extra shifter (Queensland: 10 mg nebulised). Not a substitute for insulin and calcium.', { d: [0] }),
+          salb_k: G('An extra shifter (10 mg nebulised). Not a substitute for insulin and calcium.', { d: [0] }),
           bicarb: S('Only for a severe, persistent acidosis after volume and cause are assessed. Bicarbonate is 14 here: not the first move.', { harmDose: [1, 2] }),
           resonium: G('Removal, but slow. Dialysis is the real answer.', { d: [0] }),
           dialysis: N('A dialysis patient who missed sessions with ECG changes needs dialysis: call now.', { alt: ['neph_ref'] }), neph_ref: G('A call to renal is the step before dialysis.'),
@@ -99,7 +99,7 @@
         o('best', 'Keep the drugs off, recheck in a few hours and in the morning, and find the cause of the AKI', 'The cause is the combination plus the AKI. Recheck for rebound.'),
         o('poor', 'Restart ramipril tomorrow', 'Not until the creatinine and potassium are stable.'),
         o('poor', 'Stop monitoring', 'The potassium can rebound as insulin wears off.'),
-        o('harm', 'Give potassium-containing fluids', 'Avoid Hartmann’s while the potassium is high: it contains potassium. Use 0.9% saline if fluid is needed (Queensland Health).')] }
+        o('harm', 'Give potassium-containing fluids', 'Avoid Hartmann’s while the potassium is high: it contains potassium. Use 0.9% saline if fluid is needed.')] }
     ],
     ends: { hi: 'The drugs are stopped and the potassium falls to 4.9 the next day without a rebound.', mid: 'The potassium settles, but you gave more treatment than she needed.', lo: 'The potassium rebounds overnight.' },
     hard: { debrief: 'No ECG change means no calcium. Withhold the drugs, shift with insulin and glucose, and recheck for rebound.', steps: [

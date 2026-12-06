@@ -71,7 +71,7 @@ window.RMO_CASES = [
      {
       "q": "best",
       "t": "Needle aspiration with a 14 to 16 gauge cannula under local anaesthetic",
-      "fb": "As safe and effective as a chest drain, with a shorter stay (NSW ACI).",
+      "fb": "As safe and effective as a chest drain,, with a shorter stay.",
       "vit": {
        "spo2": 98,
        "rr": 16
