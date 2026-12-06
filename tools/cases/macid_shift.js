@@ -256,6 +256,71 @@
         ok: { text: 'At endoscopy a bleeding varix is banded. By morning lactate 1.6, corrected gap normal.' },
         miss: { text: 'After a large saline load his Hb falls to 70 and his abdomen is tighter. The scope is delayed.' } }
     ] }
+  },
+  {
+    id: 'c20261206b', title: 'Diarrhoea, metformin and a gap that looks normal', time: '22:00', where: 'Medical ward',
+    blurb: 'A frail woman with diarrhoea and a kidney injury who kept taking her metformin. The diarrhoea and a low albumin make the gap look normal. Tests correcting the gap, the full order set around a severe lactic acidosis, and knowing when more saline will not fix it.',
+    intro: '79-year-old woman with type 2 diabetes, admitted this afternoon after 3 days of diarrhoea and vomiting. She kept taking metformin 1 g twice daily and perindopril. At 22:00 she is drowsy but rousable, breathing deeply and fast, and has passed little urine. Gas and bloods: pH 7.14, pCO2 26, bicarbonate 12, sodium 136, chloride 110, albumin 24, lactate 8.5.',
+    vit: { rhythm: 'sinus', hr: 108, sbp: 102, dbp: 58, spo2: 97, rr: 28 },
+    facts: ['79F, type 2 diabetes, metformin 1 g twice daily, perindopril', '3 days of diarrhoea and vomiting, still took her tablets', 'Drowsy but rousable, deep fast breathing, little urine', 'HR 108, BP 102/58 (usual 140s), RR 28, afebrile', 'Gas: pH 7.14, pCO2 26, bicarbonate 12, lactate 8.5', 'Sodium 136, chloride 110, albumin 24 g/L, potassium 5.6', 'Creatinine 310 (baseline 85), glucose 6.4, ketones 0.4'],
+    decisions: [
+      { tag: 'macid-gap', scene: 'Sodium 136, chloride 110, bicarbonate 12, albumin 24, and she has diarrhoea. What kind of acidosis is this?', opts: [
+        o('best', 'The gap is 14, but the albumin is 24: corrected gap = 14 + 0.25 × (40 − 24) = 18, so a high-gap acidosis. The bicarbonate (12) is also lower than the extra gap explains, so the diarrhoea adds a normal-gap part. Both are there', 'Correct the gap for albumin first. Then compare the fall in bicarbonate with the rise in the gap: a bigger fall means a second, normal-gap process (LITFL; Deranged Physiology).'),
+        o('poor', 'A normal-gap acidosis from the diarrhoea: give saline and potassium', 'That is the trap. The diarrhoea explains part of it, but a lactate of 8.5 and a corrected gap of 18 mean acid is being added too.'),
+        o('ok', 'A high-gap acidosis from the lactate, nothing else', 'Right about the lactate, but the bicarbonate is lower than the gap alone explains: the diarrhoea is adding a normal-gap part.'),
+        o('harm', 'Gastroenteritis: oral fluids and review in the morning', 'A pH of 7.14 with a lactate of 8.5 and a creatinine of 310 is an emergency.')] },
+      { tag: 'macid-cause', scene: 'Lactate 8.5, afebrile, no ketones, creatinine 310, still on metformin. What is driving the lactate?', opts: [
+        o('best', 'Metformin building up because her kidneys failed (from the fluid loss and the perindopril), plus poor perfusion from being dry. Stop the metformin and the perindopril', 'Metformin is cleared by the kidney. Withhold it in acute illness, and not below an eGFR of 30 (eTG, as quoted in the Malleus deck).'),
+        o('ok', 'Dehydration alone: fluids will fix it', 'Fluid is part of it, but the metformin is the part that keeps the lactate high if you leave it.'),
+        o('poor', 'Sepsis from the gut: antibiotics and nothing else', 'She is afebrile with no source. Look for sepsis, but the metformin and the kidney are the story.'),
+        o('harm', 'Keep the metformin: it is her usual tablet', 'It is building up and making the acidosis worse.')] },
+      { tag: 'macid-call', scene: 'What do you do now?', opts: [
+        o('best', 'Tell your registrar now and ask for ICU review (pH under 7.2, lactate over 4, drowsy). IV access, stop metformin and perindopril, a measured bolus, a catheter with hourly urine output, glucose checks, ECG for the potassium, a repeat gas within the hour, and check her goals of care', 'This is a severe lactic acidosis with a kidney injury. The plan needs a senior and an ICU bed in mind.'),
+        o('poor', 'Fluids and a repeat gas in the morning', 'Fluid is right, but pH 7.14 and drowsiness need a senior tonight.'),
+        o('poor', 'Call the renal team in the morning about her creatinine', 'Too slow: she may need dialysis tonight.'),
+        o('harm', 'Insulin and glucose for the potassium, then back to bed', 'The potassium of 5.6 is not the main problem, and leaving her is dangerous.')] },
+      { tag: 'macid-bic', scene: 'Midnight: after 1.5 L she has passed 15 mL of urine in 2 hours. pH 7.06, lactate 10.2, more drowsy. The nurse asks: another litre of saline, or bicarbonate?', opts: [
+        o('best', 'Neither will fix this. ICU now: she needs dialysis, which removes the metformin and the lactate and corrects the acidosis. Shock, a pH near 7.0 and failure of standard care are reasons for it (EXTRIP)', 'More saline into a kidney that is not passing urine risks overload. Bicarbonate does not clear metformin; any use is an ICU decision.'),
+        o('ok', 'Bicarbonate 50 mL slowly while waiting for ICU', 'Only if ICU asks for it. It does not remove the metformin and is not the fix.'),
+        o('poor', 'Another litre of saline', 'She is not passing urine after 1.5 L. More saline does not clear metformin and risks overload.'),
+        o('harm', '100 mL bicarbonate push', 'Never a push.')] }
+    ],
+    ends: { hi: 'You corrected the gap, stopped the metformin, called early, and she was dialysed by 02:00. Her lactate is 2.4 by morning.', mid: 'She reaches dialysis, but a step was slow on the way.', lo: 'The gap was read as "just diarrhoea" and she was found at 04:00 with a pH of 6.95.' },
+    hard: { debrief: 'Diarrhoea can hide a high gap, and so can a low albumin: correct the gap, then compare it with the bicarbonate. Metformin with an acute kidney injury causes a severe lactic acidosis: stop it, call early, measure everything, and when fluid fails, dialysis (not more saline or bicarbonate) is the fix.', steps: [
+      { label: 'The 22:00 call', tag: 'macid-gap', time: '22:00', window: 'Now: the first hour',
+        scene: 'Drowsy, deep breathing, little urine. pH 7.14, bicarbonate 12, gap 14, albumin 24, lactate 8.5, potassium 5.6, creatinine 310, on metformin and perindopril. What do you order?',
+        first: ['ivc', 'stop_metformin'], firstWhy: 'Access, and stop the drug that is making the acid.',
+        plan: PL(['reg', ['icu', 'met'], 'pH under 7.2, lactate over 4, drowsy: your registrar now, with ICU in mind.', true], ['q15', ['spo2ecg'], 'Observations every 15 minutes, a monitor for the potassium.'], ['m20', ['h1'], 'Back within 20 to 30 minutes, then a repeat gas within the hour.']),
+        orders: {
+          ivc: N('IV access.', { crit: true }), stop_metformin: N('Stop metformin: it is building up with her kidney injury.', { crit: true }),
+          stop_raas: N('Withhold perindopril while she is dry with a kidney injury.'),
+          vbg: N('A repeat gas and lactate within the hour: the trend decides dialysis.'), lactate: G('Trend the lactate.'),
+          uec: N('Creatinine and potassium.'), bsl: N('Glucose checks: she is not eating and on diabetes drugs.'), ecg: N('Potassium 5.6: an ECG.'),
+          bolus250: N('A measured bolus, then reassess.', { alt: ['bolus'] }), bolus: G('A bolus, then reassess.'),
+          idc: G('A catheter to measure her urine output.'), hourly_uo: N('Hourly urine output: it tells you if fluid is working.', { alt: ['fbal'] }), fbal: G('Fluid balance.'),
+          fbc: G('Full blood count.'), ketones: G('Ketones: rule out a ketoacidosis.'), calcium: G('Albumin, calcium and phosphate.'), lft: G('Liver function: the liver clears lactate.'),
+          bcult: G('Cultures if sepsis is possible.'), stool: G('Stool culture and C. difficile.'), limits: G('Check her goals of care before ICU and dialysis.'),
+          drugchart: G('Withhold other drugs that harm the kidney or build up.', { alt: ['stop_nephro'] }), stop_nephro: G('Withhold nephrotoxic and renally cleared drugs.'),
+          antiemetic: G('Ondansetron.', { d: [0] }),
+          bicarb: S('Not first-line; any use is a senior or ICU decision.', { harmDose: [1, 2] }), insulin_k: S('Potassium 5.6 with a normal ECG: fix the kidney and recheck.'),
+          gent: X('Nephrotoxic, with a creatinine of 310.'), ibup: X('An NSAID with a kidney injury.'), dc_now: X('She is critically unwell.')
+        },
+        ok: { text: 'Metformin and perindopril stopped. After 1 L her BP is 112/64, but the catheter shows only 10 mL an hour. Your registrar has called ICU.', vit: { hr: 102, sbp: 112, dbp: 64, rr: 28 }, facts: ['Urine 10 mL an hour', 'ICU called'] },
+        miss: { text: 'The metformin dose is given at 22:00. Nobody repeats the gas. At 01:00 she is barely rousable: pH 6.98, lactate 13. A MET call is made.', vit: { hr: 122, sbp: 84, dbp: 46, rr: 32 }, facts: ['pH 6.98', 'Lactate 13', 'MET call'] } },
+      { label: 'Midnight', tag: 'macid-bic', time: '00:00', window: 'The repeat gas',
+        scene: '1.5 L in. Urine 15 mL in 2 hours. pH 7.06, bicarbonate 9, lactate 10.2, more drowsy, BP 98/54. The nurse asks about another litre of saline, or bicarbonate. What do you order?',
+        plan: PL(['icu', ['met'], 'ICU now: she needs dialysis.', true], ['spo2ecg', ['q15'], 'Continuous monitoring while she waits for ICU.'], ['m5', ['m20'], 'Stay close: she is getting worse.']),
+        orders: {
+          dialysis: N('Dialysis removes metformin and lactate: shock, a pH near 7.0 and failure of standard care are reasons for it (EXTRIP). Through ICU and renal.', { crit: true }),
+          limits: N('Goals of care before ICU and dialysis.'), vbg: G('Repeat gas.'), team: G('Tell the treating team.'),
+          neph_ref: G('Renal input on dialysis.', { alt: ['dialysis'] }),
+          bolus: S('No urine after 1.5 L: more saline will not clear the metformin and risks overload.'), maint: S('Not the fix.'),
+          bicarb: S('Does not remove metformin. Only if ICU asks.', { harmDose: [1, 2] }),
+          furo: X('A diuretic into a dry, failing kidney.')
+        },
+        ok: { text: 'ICU take her at 01:00. Haemodialysis starts at 02:00. By 08:00 pH 7.34, lactate 2.4, and she is awake.', vit: { hr: 90, sbp: 118, dbp: 66, rr: 20 }, facts: ['Dialysis at 02:00', 'Lactate 2.4 by morning'] },
+        miss: { text: 'She gets another litre and a bicarbonate infusion on the ward. At 04:00 she has crackles to both mid zones, pH 6.95. ICU are called for an emergency intubation.', vit: { hr: 130, sbp: 80, dbp: 42, spo2: 88, rr: 34 }, facts: ['Fluid overload', 'pH 6.95'] } }
+    ] }
   }
   ];
 })(window);

@@ -254,6 +254,73 @@
         ok: { text: 'He goes home on an oral antibiotic with a date for stone treatment and stent removal.' },
         miss: { text: 'He is sent home with no stent plan. Six months later the stent is encrusted and blocked.' } }
     ] }
+  },
+  {
+    id: 'c20261206a', title: 'Rigors with a long-term catheter', time: '22:00', where: 'Rehabilitation ward',
+    blurb: 'A man with a long-term catheter spikes a fever with rigors and a low BP. Tests the full sepsis start (cultures, lactate, fluid, fluid balance), changing the catheter before the sample, and the oral switch with a follow-up plan at 48 hours.',
+    intro: '77-year-old man on the rehabilitation ward after a fall. He has had a long-term catheter for urinary retention since August (enlarged prostate, waiting for surgery); it was last changed 5 weeks ago. At 22:00 he has rigors, T 38.8, HR 114, BP 96/58, RR 22. He is newly muddled and has lower abdominal discomfort. The urine in the bag is cloudy.',
+    vit: { rhythm: 'sinus', hr: 114, sbp: 96, dbp: 58, spo2: 95, rr: 22 },
+    facts: ['77M, rehab after a fall', 'Long-term catheter for retention (enlarged prostate), last changed 5 weeks ago', 'T 38.8 with rigors, HR 114, BP 96/58 (usual 130s), RR 22, SpO2 95% on air', 'Newly muddled, suprapubic discomfort', 'Chest clear, no cough, wounds and cannula site clean', 'Creatinine 131 (baseline 92) on this morning\'s bloods'],
+    decisions: [
+      { tag: 'uti-class', scene: 'Catheter in for months, fever with rigors, low BP, new confusion, suprapubic pain, no other source. What is this?', opts: [
+        o('best', 'A catheter-associated UTI with sepsis: a complicated UTI. Still examine for another source, but treat it as sepsis now', 'Fever, rigors and suprapubic pain with no other source is a true infection, not just bacteriuria. A catheter makes it complicated.'),
+        o('poor', 'Long-term catheters always grow bacteria: it is bacteriuria, so look elsewhere and wait', 'That is true for a well patient with a cloudy bag. He is febrile, hypotensive and confused: this is sepsis until proven otherwise.'),
+        o('ok', 'Simple cystitis: an oral antibiotic tonight', 'Right organ, wrong severity. He is septic: IV antibiotics, cultures and fluid.'),
+        o('harm', 'Paracetamol and review on the morning round', 'Sepsis with a BP of 96 cannot wait until morning.')] },
+      { tag: 'uti-treat', scene: 'How do you get the urine sample, and what comes before the first dose?', opts: [
+        o('best', 'Blood cultures, lactate, UEC and FBC. Change the catheter (it has been in for weeks) and take the sample from the new one. Then the IV antibiotic within the hour, a measured bolus, and a strict fluid balance chart', 'An old catheter is coated in a biofilm, so a sample from it grows the biofilm, not the infection (NSW Health catheter guideline). Do not let the change delay the antibiotic.'),
+        o('poor', 'Take the sample from the drainage bag', 'Bag urine has sat for hours and grows anything. Never culture from the bag.'),
+        o('ok', 'Antibiotic first, then cultures from the old catheter', 'The antibiotic must not wait, but a sample from a 5-week-old catheter shows the biofilm. Change it first if that does not delay the antibiotic.'),
+        o('harm', 'Dipstick the urine to decide whether to treat', 'A dipstick is almost always positive with a long-term catheter, and it does not change what this septic man needs.')] },
+      { tag: 'uti-follow', scene: '48 hours on: afebrile for 24 hours, eating, back to his usual self, creatinine 98. Blood and urine grow E. coli sensitive to cefalexin, trimethoprim and ceftriaxone, resistant to amoxicillin. What now?', opts: [
+        o('best', 'Switch to oral cefalexin or trimethoprim to finish the course per eTG, GP review in a few days, urology to plan his prostate surgery, and home when he is ready', 'He has responded, the sensitivities are known, and the catheter is the reason this will happen again.'),
+        o('poor', 'Nitrofurantoin: it is the urinary antibiotic', 'He had E. coli in his blood. Nitrofurantoin does not reach useful levels in blood or kidney tissue.'),
+        o('poor', 'Stay on IV until the course is finished', 'He meets the switch criteria: afebrile, eating, sensitive organism.'),
+        o('harm', 'Amoxicillin, because it is cheap', 'The E. coli is resistant to it.')] },
+      { tag: 'uti-follow', scene: 'The nurse asks: should he get an antibiotic every time his catheter is changed, and should we send a urine culture before he goes home to check it has cleared?', opts: [
+        o('best', 'No to both. Antibiotics are not given routinely at a catheter change, and a culture from a long-term catheter will always grow something. Culture again only if he has symptoms', 'NSW Health catheter guideline: no antibiotic prophylaxis at catheter placement, removal or replacement; no routine urine cultures in catheterised patients.'),
+        o('poor', 'Yes to both, to be safe', 'Prophylaxis breeds resistance, and a "test of cure" culture leads to treating bacteriuria.'),
+        o('poor', 'A culture before discharge, but no prophylaxis', 'The culture will grow the biofilm and push someone to treat it.'),
+        o('harm', 'Long-term low-dose trimethoprim to stop it coming back', 'Not routine: resistance and side effects without proven benefit. Fixing the retention is the real prevention.')] }
+    ],
+    ends: { hi: 'A full sepsis start, a fresh catheter for the sample, and a switch to oral with a plan for the prostate. He is home in four days.', mid: 'He recovers, but a step in the sepsis start or the discharge plan was missed.', lo: 'The sepsis start was slow and he needed a MET call overnight.' },
+    hard: { debrief: 'A febrile, hypotensive patient with a long-term catheter: blood cultures, lactate, a measured bolus, a fluid balance chart and IV antibiotics within the hour. Change the catheter and sample from the new one. At 48 hours switch to a sensitive oral drug, and plan follow-up for the reason he has a catheter.', steps: [
+      { label: '22:00', tag: 'uti-treat', time: '22:00', window: 'Now: the first hour',
+        scene: 'Long-term catheter (5 weeks since the last change). T 38.8, rigors, HR 114, BP 96/58, newly muddled, suprapubic pain, chest clear. What do you order?',
+        first: ['bcult', 'lactate'], firstWhy: 'Sepsis start: blood cultures and a lactate before the antibiotic, without delaying it.',
+        plan: PL(['reg', ['met'], 'Tell your registrar: sepsis with a low BP.'], ['q15', ['spo2ecg'], 'Observations every 15 minutes until the BP responds.'], ['m20', ['h1'], 'Look again within 20 to 30 minutes, after the first bolus.']),
+        orders: {
+          bcult: N('Blood cultures before the antibiotic.', { crit: true }), lactate: N('Lactate: it sets how sick he is and how hard to push.'),
+          idc: N('Change the catheter: it has been in 5 weeks. A sample from the old one grows its biofilm (NSW Health catheter guideline).'),
+          urine_mcs: N('Urine culture from the new catheter, never from the bag.'),
+          uec: N('Creatinine and potassium: it was already up this morning.'), fbc: G('Full blood count.'), crp: G('CRP.'),
+          ceftri: N('An IV antibiotic within the hour, per eTG and your hospital protocol (gentamicin for no more than 48 hours, or ceftriaxone).', { alt: ['gent', 'amp'] }),
+          gent: G('Weight-based, per your hospital protocol, with a creatinine check.'), amp: G('Per your hospital protocol.'),
+          bolus250: N('A measured bolus, then reassess.', { alt: ['bolus'] }), bolus: G('A bolus, then reassess.'),
+          fbal: N('Strict fluid balance: the new catheter measures his urine output.'), hourly_uo: G('Hourly urine output while he is septic.'),
+          bsl: G('Glucose: sepsis and new confusion.'), chest_exam: G('Look for another source.'), cxr: G('A chest X-ray if anything in the chest is in doubt.'),
+          paracet: G('Paracetamol.', { d: [0] }), drugchart: G('Withhold his antihypertensives while the BP is low.'),
+          urine_dip: S('A dipstick is almost always positive with a long-term catheter.'),
+          trim_oral: S('He is septic: IV first.'), cefalexin: S('He is septic: IV first.'), nitro: S('Not for a febrile, septic patient.'),
+          ibup: X('An NSAID with sepsis and a rising creatinine.'), midaz: X('A sedative in a septic, delirious older man.'), dc_now: X('He is septic.')
+        },
+        ok: { text: 'Catheter changed and cultures sent. Lactate 3.1. After 500 mL his BP is 112/66 and the new catheter drains 45 mL in the first hour. The antibiotic is in by 22:40.', vit: { hr: 100, sbp: 112, dbp: 66 }, facts: ['Lactate 3.1', 'BP 112/66 after 500 mL', 'Antibiotic in by 22:40'] },
+        miss: { text: 'The antibiotic waits for the urine result. At 02:00 his BP is 84/48 and he is drowsy. A MET call is made.', vit: { hr: 128, sbp: 84, dbp: 48, rr: 26 }, facts: ['MET call at 02:00'] } },
+      { label: '48 hours', tag: 'uti-follow', time: '10:00', window: 'Two days later',
+        scene: 'Afebrile for 24 hours, eating, back to his usual self, creatinine 98. Blood and urine: E. coli sensitive to cefalexin, trimethoprim and ceftriaxone, resistant to amoxicillin. What do you order?',
+        plan: PL(['none', ['reg'], 'Improving: no call. Hand over the plan on the round.'], ['routine', [], 'Routine observations.'], ['am', ['h4'], 'Review tomorrow; GP follow-up after discharge.']),
+        orders: {
+          cefalexin: N('A sensitive oral antibiotic to finish the course, per eTG.', { alt: ['trim_oral'] }), trim_oral: G('Sensitive: an option per eTG.'),
+          gp: N('GP review within a few days of discharge.'), urology_ref: N('Urology: the plan for his prostate and the catheter, which is why this happened.'),
+          dc_now: G('Home once he is on the oral antibiotic and safe on the ward plan, with safety-net advice: fever, rigors, a blocked catheter.'),
+          drugchart: G('Restart his antihypertensives as his BP recovers.'),
+          ceftri: S('He meets the switch criteria: no need to stay on IV.'), nitro: S('He had E. coli in his blood: nitrofurantoin does not treat that.'),
+          urine_mcs: S('A culture from a long-term catheter always grows something. Repeat only if he has symptoms.'),
+          renal_us: S('He has responded: no imaging needed.'), amox: X('The E. coli is resistant to amoxicillin.')
+        },
+        ok: { text: 'He goes home on oral cefalexin with a GP review booked and a urology date for his prostate.' },
+        miss: { text: 'He stays on IV for no reason, a "clearance" culture grows Enterococcus, and he is started on a second antibiotic he does not need.' } }
+    ] }
   }
   ];
 })(window);
