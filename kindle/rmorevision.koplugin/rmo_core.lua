@@ -52,6 +52,19 @@ local function hash(x)
     for i = 1, #x do h = (h * 33 + x:byte(i)) % 4294967296 end
     return h
 end
+-- Mixes a 32-bit number so near-identical inputs give unrelated outputs (same as srMix in app.js; exact integer maths)
+local function mul32(a, b) return ((math.floor(a / 65536) * b % 65536) * 65536 + (a % 65536) * b) % 4294967296 end
+local bit = require("bit")  -- LuaJIT (KOReader)
+local function u32(x) return x % 4294967296 end
+function Core.mix(x)  -- MurmurHash3 finaliser, same as srMix in app.js
+    x = u32(bit.bxor(x, bit.rshift(x, 16))); x = mul32(x, 0x85ebca6b)
+    x = u32(bit.bxor(x, bit.rshift(x, 13))); x = mul32(x, 0xc2b2ae35)
+    return u32(bit.bxor(x, bit.rshift(x, 16)))
+end
+Core.hash = hash
+-- daily shuffle key for due reviews (same as srKey in app.js)
+function Core.key(day, id) return Core.mix(u32(bit.bxor(hash(id), Core.mix(hash(day))))) end
+
 function Core.fuzz(id, day, ivl)
     if ivl < 2 then return ivl end
     local lo, hi = 2, 3
@@ -144,6 +157,7 @@ end
 function Core.queue(topics, studied, skipRev, items, today, nowMs)
     nowMs = nowMs or os.time() * 1000
     local lrn, due, fresh, wait = {}, {}, {}, {}
+    local day0 = (parse(today) - 43200) * 1000  -- local midnight (parse gives noon)
     for _, t in ipairs(topics) do
         local started = type(studied[t.id]) == "string"
         for _, c in ipairs(t.cards) do
@@ -152,7 +166,8 @@ function Core.queue(topics, studied, skipRev, items, today, nowMs)
                 local st, isL = Core.state(items, c.id, today, nowMs)
                 local e = { card = c, tid = t.id, topic = t.name }
                 if isL then e.at = tonumber(srOf(items[c.id]).at) end
-                if st == "due" then if isL then lrn[#lrn + 1] = e else due[#due + 1] = e end
+                -- cards left in their minute steps from an earlier day mix in with the reviews (Anki's default), as in app.js
+                if st == "due" then if isL and e.at >= day0 then lrn[#lrn + 1] = e else e.due = srOf(items[c.id]).due; e.mix = Core.key(today, c.id); due[#due + 1] = e end
                 elseif st == "new" then if started then fresh[#fresh + 1] = e end
                 elseif isL then wait[#wait + 1] = e end
             end
@@ -160,6 +175,12 @@ function Core.queue(topics, studied, skipRev, items, today, nowMs)
     end
     local function byAt(a, b) return a.at < b.at end
     table.sort(lrn, byAt); table.sort(wait, byAt)
+    -- due reviews as Anki does by default: oldest due date first, then a shuffle that changes each day but holds all day (same as app.js)
+    table.sort(due, function (a, b)
+        if a.due ~= b.due then return a.due < b.due end
+        if a.mix ~= b.mix then return a.mix < b.mix end
+        return a.card.id < b.card.id
+    end)
     local d = {}
     for _, e in ipairs(lrn) do d[#d + 1] = e end
     for _, e in ipairs(due) do d[#d + 1] = e end

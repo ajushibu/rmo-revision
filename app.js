@@ -163,6 +163,10 @@
   }
   function srLearning(s) { return !!s && (s.q === 'l' || s.q === 'rl'); }
   function srHash(x) { var h = 5381; for (var i = 0; i < x.length; i++) h = (h * 33 + x.charCodeAt(i)) % 4294967296; return h; }
+  /* Mixes a 32-bit number so near-identical inputs give unrelated outputs (exact unsigned maths, so the Kindle gets the same result). */
+  function srMul(a, b) { return ((Math.floor(a / 65536) * b % 65536) * 65536 + (a % 65536) * b) % 4294967296; }
+  function srMix(x) { x = (x ^ (x >>> 16)) >>> 0; x = srMul(x, 0x85ebca6b); x = (x ^ (x >>> 13)) >>> 0; x = srMul(x, 0xc2b2ae35); return (x ^ (x >>> 16)) >>> 0; }  // MurmurHash3 finaliser
+  function srKey(day, id) { return srMix((srHash(id) ^ srMix(srHash(day))) >>> 0); }  // daily shuffle key for due reviews
   function srFuzz(id, day, ivl) {
     if (ivl < 2) return ivl;
     var lo = 2, hi = 3;
@@ -241,22 +245,25 @@
     else { delete S.items[undo.id]; S.dead[undo.id] = Date.now(); }
     undo = null; save();
   }
-  /* Revise order, as in Anki: cards in learning that are due now (oldest first), then due reviews, then new cards.
+  /* Revise order, as in Anki: today's cards in learning that are due now (oldest first), then due reviews (oldest due date first, shuffled daily; learning cards left over from an earlier day join these), then new cards.
      When nothing else is left, cards in learning due within 20 minutes are shown early (learn ahead). wait = cards in learning still to come back today. */
   function queue() {
-    var lrn = [], due = [], fresh = [], wait = [], now = Date.now();
+    var lrn = [], due = [], fresh = [], wait = [], now = Date.now(), day0 = parse(today()).getTime();
     TOP.forEach(function (t) {
       var studied = (S.topics[t.id] || {}).studied;
       topicItems(t.id).forEach(function (x) {
         if (skipped(x.it.id)) return;
         var st = itState(x.it.id);
-        if (st.k === 'due') { if (st.lrn) { x.at = st.s.at; lrn.push(x); } else due.push(x); }
+        // cards left in their minute steps from an earlier day mix in with the reviews (Anki's default), so they do not come back in yesterday's order
+        if (st.k === 'due') { if (st.lrn && st.s.at >= day0) { x.at = st.s.at; lrn.push(x); } else { x.due = st.s.due; x.mix = srKey(today(), x.it.id); due.push(x); } }
         else if (st.k === 'new') { if (studied) fresh.push(x); }
         else if (st.lrn) { x.at = st.s.at; wait.push(x); }
       });
     });
     function byAt(a, b) { return a.at - b.at; }
     lrn.sort(byAt); wait.sort(byAt);
+    // due reviews as Anki does by default: oldest due date first, then a shuffle that changes each day but holds all day (same order on the Kindle)
+    due.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : a.mix - b.mix || (a.it.id < b.it.id ? -1 : 1); });
     var d = lrn.concat(due);
     if (!d.length && !fresh.length) { d = wait.filter(function (x) { return x.at <= now + SR.ahead * 60000; }); wait = wait.slice(d.length); }
     return { due: d, fresh: fresh, all: d.concat(fresh), wait: wait };
