@@ -184,5 +184,27 @@ window.RMO_ORDERS = [
   { id: 'amio', c: 'Drugs', n: 'Amiodarone IV', s: 'amiodarone cordarone antiarrhythmic', doses: ['Dose per your hospital protocol (senior decision)'] },
   { id: 'dig_fab', c: 'Drugs', n: 'Digoxin antibody (Fab)', s: 'digibind digifab antidote digoxin toxicity fab', doses: ['Dose per toxicology advice (Poisons Information 13 11 26)'] },
   { id: 'gastro_urgent', c: 'Calls and plans', n: 'Urgent gastroenterology: endoscopy', s: 'gastro endoscopy scope gi bleed varices' },
-  { id: 'transfuse', c: 'Fluids', n: 'Red cell transfusion', s: 'blood transfusion prbc packed cells', doses: ['Per your hospital protocol (restrictive target in GI bleeding)'] }
+  { id: 'transfuse', c: 'Fluids', n: 'Red cell transfusion', s: 'blood transfusion prbc packed cells', doses: ['Per your hospital protocol (restrictive target in GI bleeding)'] },
+  // Diabetes (endocrine cases). Rates follow the one stand-in DKA protocol (WA Country Health Service 2024) and eTG hypoglycaemia doses; see the case files.
+  { id: 'dka_chart', c: 'Calls and plans', n: 'Start the hospital DKA chart', s: 'dka protocol pathway chart ketoacidosis' },
+  { id: 'nacl_rx', c: 'Fluids', n: 'Sodium chloride 0.9% replacement (DKA or HHS)', s: 'normal saline fluids resuscitation dka hhs dehydration nacl', doses: ['1 L over 1 hour, then by the DKA chart', '500 to 1000 mL over 15 minutes (systolic under 90)', 'Slow: about half the deficit over the first 12 hours (HHS)', '3 L over the first hour', '1 L over 8 hours'] },
+  { id: 'kcl_bag', c: 'Fluids', n: 'Potassium chloride added to the IV fluid bags', s: 'potassium kcl in bag replacement dka', doses: ['40 mmol in each 1 L sodium chloride 0.9% bag', '20 mmol IV push over 5 minutes', '80 mmol in 1 L over 1 hour'] },
+  { id: 'dka_ins', c: 'Drugs', n: 'Insulin infusion, fixed rate (Actrapid 1 unit/mL)', s: 'insulin infusion drip fixed rate actrapid dka hhs iv insulin', doses: ['0.1 units/kg/hour (DKA)', '0.05 units/kg/hour (HHS, once the glucose stops falling with fluids)', '10 units IV bolus, then the infusion', '0.5 units/kg/hour'] },
+  { id: 'gluc10', c: 'Fluids', n: 'Glucose 10% infusion', s: 'dextrose 10% glucose infusion drip', doses: ['125 mL/hour beside the saline', '187 mL/hour (glucose under 5 on a DKA drip)', '50 mL/hour'] },
+  { id: 'gluc_hypo', c: 'Drugs', n: 'IV glucose for hypoglycaemia', s: 'dextrose iv glucose hypo hypoglycaemia 10% 20% 50%', doses: ['Glucose 10% 150 to 200 mL over 15 minutes', 'Glucose 20% 75 to 100 mL over 15 minutes', 'Glucose 50% 50 mL by slow injection into a large vein', 'Glucose 5% 1 L over 8 hours'] },
+  { id: 'glucagon', c: 'Drugs', n: 'Glucagon', s: 'glucagen hypokit hypo injection', doses: ['1 mg IM or subcutaneous', '0.5 mg IM', '5 mg IV'] },
+  { id: 'oral_gluc', c: 'Drugs', n: 'Fast-acting oral glucose', s: 'jelly beans juice soft drink glucose gel sugar hypo', doses: ['15 g (6 to 7 jelly beans or 150 mL regular soft drink), recheck in 10 to 15 minutes', '20 g (glucose under 3), recheck in 10 to 15 minutes', 'Diet soft drink 150 mL'] },
+  { id: 'carb', c: 'Bedside', n: 'Longer-acting carbohydrate (sandwich or the next meal)', s: 'sandwich meal snack food carbohydrate' },
+  { id: 'recovery', c: 'Bedside', n: 'Recovery position, airway, nothing by mouth', s: 'recovery position airway nil by mouth nbm unconscious' },
+  { id: 'basal', c: 'Drugs', n: 'Usual basal (long-acting) insulin', s: 'glargine lantus optisulin detemir levemir degludec basal long acting insulin', doses: ['Usual dose', 'Usual dose reduced by 20%', 'Omit'] },
+  { id: 'prandial', c: 'Drugs', n: 'Mealtime (rapid-acting) insulin', s: 'aspart novorapid lispro humalog glulisine mealtime bolus prandial insulin', doses: ['Hold while fasting or not eating', 'Usual dose with meals', 'Usual dose while fasting'] },
+  { id: 'basal_start', c: 'Drugs', n: 'Start regular basal insulin', s: 'start basal insulin glargine regimen', doses: ['Starting dose per the hospital subcutaneous insulin chart, review daily'] },
+  { id: 'corr_ins', c: 'Drugs', n: 'Correction (supplemental) insulin scale', s: 'sliding scale correction supplemental insulin', doses: ['Per the hospital chart, alongside regular insulin', 'Per the hospital chart, as the only insulin'] },
+  { id: 'isophane', c: 'Drugs', n: 'Isophane (NPH) insulin, morning', s: 'protaphane humulin nph isophane intermediate insulin steroid', doses: ['0.1 units/kg each morning', '0.2 units/kg each morning', '0.3 units/kg each morning', '0.3 units/kg at bedtime'] },
+  { id: 'sc_switch', c: 'Drugs', n: 'Subcutaneous insulin with a meal, stop the drip an hour later', s: 'transition subcutaneous switch off drip overlap' },
+  { id: 'hold_sglt2', c: 'Drugs', n: 'Withhold the SGLT2 inhibitor', s: 'empagliflozin dapagliflozin jardiance forxiga flozin sglt2 hold stop' },
+  { id: 'hold_su', c: 'Drugs', n: 'Withhold the sulfonylurea', s: 'gliclazide glibenclamide glimepiride diamicron sulfonylurea hold stop' },
+  { id: 'diab_team', c: 'Calls and plans', n: 'Diabetes team review', s: 'diabetes team endocrine educator inpatient diabetes' },
+  { id: 'sick_day', c: 'Calls and plans', h: 'teach', n: 'Sick-day plan and ketone checks', s: 'sick day plan ketones education' },
+  { id: 'hypo_teach', c: 'Calls and plans', h: 'teach', n: 'Hypo plan, hypo kit and driving advice', s: 'hypo kit driving education hypoglycaemia plan' }
 ];

@@ -1,8 +1,11 @@
-/* DKA: concepts and cases (Easy only for now; a Hard version can be added later with a `hard` block per case).
+/* DKA: concepts and cases (easy + hard).
    Sources: eTG Diabetic ketoacidosis and Hyperosmolar hyperglycaemia in adults (Diabetes, amended August 2022) and the Queensland Health adult DKA guideline (December 2023), as quoted in the Malleus deck;
    WA Country Health Service adult DKA guideline (v3, April 2024), used as the one protocol for rates until GV Health's chart is added; ADS, ADEA, ANZCA and NZSSD SGLT2 inhibitor DKA alert (July 2022). */
 (function (w) {
   var o = function (q, t, fb, vit) { var r = { q: q, t: t, fb: fb }; if (vit) r.vit = vit; return r; };
+  var rule = function (q) { return function (why, x) { var r = { q: q, why: why }; for (var k in x || {}) r[k] = x[k]; return r; }; };
+  var N = rule('need'), G = rule('good'), S = rule('skip'), X = rule('harm');
+  var PL = function (c, m, r) { return { call: { best: [c[0]], ok: c[1] || [], why: c[2], crit: !!c[3] }, monitor: { best: [m[0]], ok: m[1] || [], why: m[2] }, review: { best: [r[0]], ok: r[1] || [], why: r[2] } }; };
   w.RMO_CONCEPTS = {
     'dk-dx': { n: 'Is it DKA, and how bad', tab: 1, r: 'Ketones plus acidosis. A normal glucose does not rule it out (SGLT2 inhibitors, pregnancy).' },
     'dk-k': { n: 'Potassium before insulin', tab: 2, r: 'No insulin infusion until potassium is above 3.5. Replace it in the fluids and recheck every 1 to 2 hours.' },
@@ -44,7 +47,71 @@
         o('poor', 'Keep the drip running until the glucose is under 8', 'The glucose is not the target. She is resolved; switch over with a meal.'),
         o('harm', 'Stop all insulin until she is eating well', 'Type 1 diabetes always needs insulin. Without it the DKA returns.')] }
     ],
-    ends: { hi: 'Potassium first, insulin with glucose, an overlap at breakfast. She goes home on day 2 with a sick-day plan.', mid: 'She recovers, but a gap or a delay made the night harder than it needed to be.', lo: 'Her potassium dropped and the ketones came back. She went to ICU.' }
+    ends: { hi: 'Potassium first, insulin with glucose, an overlap at breakfast. She goes home on day 2 with a sick-day plan.', mid: 'She recovers, but a gap or a delay made the night harder than it needed to be.', lo: 'Her potassium dropped and the ketones came back. She went to ICU.' },
+    hard: { debrief: 'Fluids first. No insulin until potassium is above 3.5. Then a fixed-rate drip with basal insulin kept, glucose added when it falls under 14, and an hour of overlap when she eats.', steps: [
+      { label: 'The first hour', tag: 'dk-k', time: '23:10', window: 'Now: the first hour',
+        scene: 'Venous gas: pH 7.08, bicarbonate 7, ketones 6.1. Glucose 27, potassium 3.2. Systolic 102, weight 60 kg. What do you order?',
+        first: ['nacl_rx'], firstWhy: 'Fluid first. Insulin has to wait for the potassium.',
+        plan: PL(['reg', ['icu'], 'Severe DKA with potassium under 3.5: your registrar now, and an HDU bed.'], ['spo2ecg', [], 'Potassium 3.2 and about to fall: continuous ECG.'], ['h1', ['m20'], 'Potassium, glucose, ketones and gas again within the hour.']),
+        orders: {
+          nacl_rx: N('Sodium chloride 0.9%: 1 L over the first hour, then by the DKA chart.', { d: [0], harmDose: [3], crit: true }),
+          kcl_bag: N('Potassium 3.2: replace it now, 40 mmol in each 1 L bag after the first. In DKA up to 20 mmol an hour can run peripherally for 4 hours, on a monitor.', { d: [0], harmDose: [1, 2], crit: true }),
+          kcl_iv: G('Potassium by pump is also fine at a safe rate, on a monitor.', { d: [0], harmDose: [1, 2, 3] }),
+          dka_ins: X('No insulin infusion while potassium is under 3.5 (eTG). It would push the potassium lower.', { harmDose: [0, 1, 2, 3] }),
+          dka_chart: N('Start the hospital DKA chart: it sets the rates and the checks.'),
+          ketones: N('Blood ketones, then hourly.'), vbg: N('Venous gas: pH, bicarbonate and a fast potassium.'), bsl: N('Glucose every hour.'),
+          uec: N('Potassium, urea and creatinine: potassium again within the hour.'), ecg: N('Potassium 3.2: look for U waves and ectopics.'),
+          ivc: G('Two cannulas: one for fluid and potassium, one for the insulin and glucose later.'), fbal: G('Fluid balance and urine output.'),
+          bcult: G('Look for infection as the trigger.'), fbc: G('Part of the trigger screen.'), bhcg: G('A 19-year-old woman: pregnancy changes the risk and the plan.'),
+          antiemetic: G('She is vomiting.', { d: [0] }),
+          basal: G('Keep her usual glargine going: it makes the switch back safe later.', { d: [0], harmDose: [2] }),
+          bicarb: X('Bicarbonate is not indicated in DKA.', { harmDose: [0, 1, 2] }),
+          gluc10: S('Glucose 27: no glucose yet. It starts when the glucose is under 14.'),
+          corr_ins: X('A correction scale cannot switch off ketones.', { harmDose: [0, 1] })
+        },
+        ok: { text: 'At 00:15 the potassium is 3.9 and the pH 7.12. The insulin can start.', vit: { hr: 116, sbp: 108 }, facts: ['00:15: potassium 3.9, pH 7.12, glucose 24'] },
+        miss: { text: 'The potassium was not replaced, or the insulin went up early. At midnight the monitor shows ectopics and U waves: potassium 2.6.', vit: { rhythm: 'sinus+pvc+u', hr: 128 }, facts: ['Potassium 2.6, ectopics on the monitor'] } },
+      { label: 'Start the insulin', tag: 'dk-ins', time: '00:20', window: 'The next 3 hours',
+        scene: 'Potassium 3.9, glucose 24, ketones 5.6, weight 60 kg. Your registrar says start the insulin. What do you order?',
+        plan: PL(['none', ['reg'], 'Your registrar has the plan: update them at the next result.'], ['spo2ecg', ['q15'], 'Potassium is being replaced while insulin pushes it down: keep the ECG.'], ['h1', [], 'Glucose and ketones hourly, potassium at 1, 3 and 5 hours.']),
+        orders: {
+          dka_ins: N('Fixed-rate insulin 0.1 units/kg/hour: 6 units/hour for 60 kg.', { d: [0], harmDose: [2, 3], crit: true }),
+          kcl_bag: N('40 mmol potassium in each 1 L bag while potassium is 3.5 to 5.5.', { d: [0], harmDose: [1, 2] }),
+          basal: N('Usual glargine continued (do not omit it).', { d: [0, 1], harmDose: [2] }),
+          nacl_rx: N('Fluids continue by the chart.', { d: [0], harmDose: [3] }),
+          bsl: N('Glucose every hour.'), ketones: N('Ketones every hour for 6 hours.'), uec: N('Potassium at 1, 3 and 5 hours.'), vbg: G('Gas hourly for 6 hours.'),
+          enox: G('VTE prophylaxis.', { d: [0], harmDose: [1] }),
+          gluc10: S('Glucose 24: not yet. Start it when the glucose is under 14.'),
+          corr_ins: X('A correction scale cannot switch off ketones.', { harmDose: [0, 1] }),
+          bicarb: X('Not indicated in DKA.', { harmDose: [0, 1, 2] })
+        },
+        ok: { text: 'By 03:00 the glucose is 13, ketones 3.0, pH 7.21. The nurse asks whether to stop the insulin now the glucose is nearly normal.', vit: { hr: 104, rr: 24 }, facts: ['03:00: glucose 13, ketones 3.0, pH 7.21, potassium 4.3'] },
+        miss: { text: 'At 03:00 the ketones have barely moved (5.4) and the potassium is 3.1.', vit: { hr: 118, rr: 28 }, facts: ['03:00: ketones 5.4, potassium 3.1'] } },
+      { label: 'The glucose is 13', tag: 'dk-glu', time: '03:00', window: 'Until the ketones clear',
+        scene: 'Glucose 13, ketones 3.0, pH 7.21. The insulin is running. What do you change?',
+        plan: PL(['none', ['reg'], 'Improving as expected: no new call.'], ['spo2ecg', ['q15'], 'Potassium still being replaced: keep the ECG.'], ['h1', [], 'Hourly glucose and ketones until the ketones are under 0.6.']),
+        orders: {
+          gluc10: N('Glucose 10% at 125 mL/hour beside the saline, now the glucose is under 14.', { d: [0], harmDose: [], crit: true }),
+          dka_ins: N('Keep the insulin at 0.1 units/kg/hour: the ketones are not cleared.', { d: [0], harmDose: [2, 3] }),
+          bsl: N('Hourly.'), ketones: N('Hourly until under 0.6.'), uec: G('Potassium at 5 hours, then every 4 to 6 hours.'),
+          sc_switch: X('Not resolved: ketones 3.0. Switching now brings the DKA back.'),
+          fluids_stop: X('She still needs fluid and potassium.')
+        },
+        ok: { text: 'At 08:00 the ketones are 0.4 and the bicarbonate 20. She wants breakfast.', vit: { hr: 90, rr: 16 }, facts: ['08:00: ketones 0.4, bicarbonate 20, glucose 8.1'] },
+        miss: { text: 'The insulin was cut or no glucose was added. By 05:00 the glucose is 3.9 or the ketones are back up to 4.1.', vit: { hr: 112, rr: 24 } } },
+      { label: 'Breakfast', tag: 'dk-off', time: '08:00', window: 'Coming off the drip',
+        scene: 'Ketones 0.4, bicarbonate 20, eating breakfast. How do you come off the drip?',
+        plan: PL(['none', [], 'Resolved: no call needed.'], ['routine', [], 'Off the drip and eating: routine obs.'], ['h4', ['h1'], 'Glucose before meals; check the plan before lunch.']),
+        orders: {
+          sc_switch: N('Aspart with breakfast, and keep the drip running for an hour after it.', { crit: true }),
+          prandial: N('Mealtime aspart with meals.', { d: [1], harmDose: [2] }),
+          basal: N('Usual glargine.', { d: [0], harmDose: [2] }),
+          diab_team: N('Why did this happen? Education before home.'), sick_day: G('Keep insulin going when unwell, check ketones.'),
+          bsl: N('Before meals and at bedtime.'), fluids_stop: G('Once eating and drinking.')
+        },
+        ok: { text: 'The drip comes off at 09:15. She goes home on day 2 with a sick-day plan.' },
+        miss: { text: 'The drip stopped before any subcutaneous insulin. By lunch her ketones are 2.2 and climbing.' } }
+    ] }
   },
   {
     id: 'dka2', title: 'Two days after the hip', time: '02:40', where: 'Orthopaedic ward',
@@ -74,7 +141,41 @@
         o('poor', 'Restart once the glucose is above 10', 'The glucose does not tell you the risk of DKA coming back.'),
         o('ok', 'Leave the decision to the GP', 'Better than restarting it now, but the diabetes team should decide before discharge.')] }
     ],
-    ends: { hi: 'Euglycaemic DKA caught early. He is home on day 6 without the SGLT2 inhibitor.', mid: 'He recovers, but the ketones were checked late.', lo: 'It was treated as an ileus. He went to ICU with a pH of 6.9.' }
+    ends: { hi: 'Euglycaemic DKA caught early. He is home on day 6 without the SGLT2 inhibitor.', mid: 'He recovers, but the ketones were checked late.', lo: 'It was treated as an ileus. He went to ICU with a pH of 6.9.' },
+    hard: { debrief: 'On an SGLT2 inhibitor, check blood ketones and a gas even when the glucose is normal. Euglycaemic DKA needs insulin with glucose from the start, and the drug stays stopped.', steps: [
+      { label: 'The ileus call', tag: 'dk-dx', time: '02:40', window: 'Now: the first 20 minutes',
+        scene: 'Day 2 after a hip replacement, on empagliflozin, vomiting, breathing fast. Glucose 9.2. The surgical team thinks it is an ileus. What do you order?',
+        first: ['ketones'], firstWhy: 'Blood ketones answer the question in a minute.',
+        plan: PL(['reg', ['icu'], 'Possible DKA after surgery: your registrar now.'], ['q15', ['spo2ecg'], 'Fast breathing after surgery: close obs.'], ['m20', ['h1'], 'Back with the ketones and gas within 20 minutes.']),
+        orders: {
+          ketones: N('Blood ketones: on an SGLT2 inhibitor and unwell, above 1.0 means a gas.', { crit: true }),
+          vbg: N('Venous gas: base excess under -5 with ketones means DKA, whatever the glucose.', { crit: true }),
+          hold_sglt2: N('Stop the empagliflozin now.'), uec: N('Potassium and creatinine.'),
+          lactate: G('Metformin lactic acidosis is the other cause to exclude.'), stop_metformin: G('Hold the metformin while this is sorted out.'),
+          ecg: G('MI can trigger DKA and hide after surgery.'), trop: G('With the ECG.'), fbc: G('Trigger screen.'), bsl: G('Glucose hourly.'),
+          antiemetic: G('He is vomiting.', { d: [0] }),
+          urine_dip: S('Urine ketones can mislead. Use blood ketones.'),
+          dka_ins: S('Not until the diagnosis is confirmed.', { harmDose: [2, 3] })
+        },
+        ok: { text: 'Ketones 4.8, pH 7.19, bicarbonate 11, base excess -14, potassium 4.4: euglycaemic DKA.', facts: ['Ketones 4.8, pH 7.19, base excess -14, potassium 4.4, glucose 9.2'] },
+        miss: { text: 'It was treated as an ileus. At 06:00 he is drowsy: pH 7.02, ketones 6.4.', vit: { hr: 124, rr: 32, sbp: 104 }, facts: ['06:00: pH 7.02, ketones 6.4'] } },
+      { label: 'Treat it', tag: 'dk-ins', time: '03:15', window: 'The next few hours',
+        scene: 'Euglycaemic DKA. Glucose 9.2, potassium 4.4, weight 85 kg. What do you order?',
+        plan: PL(['reg', ['icu'], 'DKA on a surgical ward: your registrar, and a monitored bed.'], ['spo2ecg', ['q15'], 'Insulin and potassium: continuous ECG.'], ['h1', [], 'Glucose and ketones hourly.']),
+        orders: {
+          dka_chart: N('Start the DKA chart.'),
+          dka_ins: N('Fixed-rate insulin 0.1 units/kg/hour: the insulin is for the ketones.', { d: [0], harmDose: [2, 3], crit: true }),
+          gluc10: N('Glucose 10% at 125 mL/hour from the start: the glucose is already under 14.', { d: [0], crit: true }),
+          nacl_rx: N('Sodium chloride 0.9% by the chart.', { d: [0], harmDose: [3] }),
+          kcl_bag: N('Potassium 4.4: 40 mmol in each 1 L bag.', { d: [0], harmDose: [1, 2] }),
+          hold_sglt2: N('Stopped and not restarted.'), bsl: N('Hourly.'), ketones: N('Hourly.'), uec: N('Potassium at 1, 3 and 5 hours.'), vbg: G('Gas hourly for 6 hours.'),
+          diab_team: G('Diabetes team review.'), enox: G('After a hip operation he needs VTE prophylaxis anyway.', { d: [0], harmDose: [1] }),
+          bicarb: X('Not indicated in DKA.', { harmDose: [0, 1, 2] }),
+          corr_ins: X('A correction scale will not clear ketones.', { harmDose: [0, 1] })
+        },
+        ok: { text: 'By morning the ketones are 0.5 and the pH 7.34. He is eating.', vit: { hr: 92, rr: 18 } },
+        miss: { text: 'The insulin ran without glucose. At 05:30 his glucose is 2.8 and he is sweaty and confused.', vit: { hr: 118 } } }
+    ] }
   },
   {
     id: 'dka3', title: 'Not ketotic, very dry', time: '04:15', where: 'Medical ward',
@@ -99,7 +200,39 @@
         o('poor', 'Bicarbonate to protect the kidneys', 'There is no acidosis and no role for bicarbonate.'),
         o('harm', 'Insulin bolus to bring the glucose under 15 tonight', 'Fast drops in glucose and osmolality are dangerous. Target 10 to 15 once on insulin (eTG), slowly.')] }
     ],
-    ends: { hi: 'Slow fluids, insulin late and gently. She is back to her usual self in 3 days.', mid: 'She recovers, but too much was done too fast.', lo: 'A fast fall in osmolality: she became more confused and had a seizure.' }
+    ends: { hi: 'Slow fluids, insulin late and gently. She is back to her usual self in 3 days.', mid: 'She recovers, but too much was done too fast.', lo: 'A fast fall in osmolality: she became more confused and had a seizure.' },
+    hard: { debrief: 'HHS is not DKA: slow fluids first, insulin only once the glucose stops falling, at half the DKA rate, and look for the cause.', steps: [
+      { label: 'Fluids first', tag: 'dk-dx', time: '04:15', window: 'The first 3 hours',
+        scene: 'Glucose 46, osmolality 362, ketones 0.7, pH 7.36, potassium 4.2, sodium 148, GCS 13. Weight 55 kg. What do you order?',
+        first: ['nacl_rx'], firstWhy: 'In HHS, fluid alone brings the glucose down.',
+        plan: PL(['reg', [], 'HHS has a higher mortality than DKA: tell your registrar.'], ['q15', ['spo2ecg'], 'Confused and dry: close obs while the fluid goes in.'], ['h1', [], 'Glucose, sodium and osmolality every hour or two.']),
+        orders: {
+          nacl_rx: N('Sodium chloride 0.9%, slowly: about half the deficit over the first 12 hours (eTG).', { d: [2], harmDose: [3], crit: true }),
+          dka_ins: S('Not yet: insulin only once the glucose stops falling with fluids, then 0.05 units/kg/hour (eTG).', { harmDose: [0, 2, 3] }),
+          serum_osm: N('Osmolality: aim for a fall of about 3 an hour.'), uec: N('Sodium and potassium.'), bsl: N('Hourly: aim for a fall of 4 to 6 mmol/L an hour.'),
+          ketones: G('Confirms it is not DKA.'), fbal: N('Fluid balance: slow replacement needs a careful chart.'), gcs: G('Neuro obs.'),
+          kcl_bag: G('Potassium in the fluid: eTG replaces when under 5, aiming for 3.5 to 4.5.', { d: [0], harmDose: [1, 2] }),
+          enox: G('HHS clots arteries and veins: VTE prophylaxis.', { d: [0], harmDose: [1] }),
+          bcult: G('Look for the cause.'), urine_mcs: G('Infection screen.'), cxr: G('Infection screen.'), ecg: G('Look for MI.'), trop: G('With the ECG.'),
+          hold_su: G('Hold the gliclazide while unwell.'),
+          bicarb: X('There is no acidosis.', { harmDose: [0, 1, 2] }),
+          gluc10: S('Glucose 46: no glucose.')
+        },
+        ok: { text: 'After 3 hours of fluid the glucose is 38 and the osmolality 350. Then it stops falling: 37, then 37.', vit: { hr: 98, sbp: 112 }, facts: ['07:30: glucose 37 and steady, osmolality 349, potassium 3.9'] },
+        miss: { text: 'Insulin at the DKA rate with fast fluids: the glucose is 19 by 08:00, osmolality 322, and she has a seizure.', vit: { hr: 120 }, facts: ['Seizure at 08:10'] } },
+      { label: 'The glucose stops falling', tag: 'dk-ins', time: '07:30', window: 'The rest of the day',
+        scene: 'Glucose steady at 37 despite fluids. Potassium 3.9. Weight 55 kg. What now?',
+        plan: PL(['none', ['reg'], 'Going to plan: update your registrar on the round.'], ['q15', ['routine'], 'Still drowsy: close obs.'], ['h1', [], 'Glucose hourly; osmolality and sodium every few hours.']),
+        orders: {
+          dka_ins: N('Now start insulin at 0.05 units/kg/hour: about 3 units/hour (eTG).', { d: [1], harmDose: [0, 2, 3], crit: true }),
+          nacl_rx: N('Fluids continue slowly.', { d: [2], harmDose: [3] }),
+          bsl: N('Hourly: aim for 10 to 15 on insulin.'), serum_osm: N('Every few hours.'), uec: N('Potassium as it falls with insulin.'),
+          kcl_bag: G('Potassium 3.9: keep it in the fluid.', { d: [0], harmDose: [1, 2] }),
+          gluc10: S('Not now. Add glucose only if it falls under 10 to 15 on insulin.')
+        },
+        ok: { text: 'The glucose falls about 4 an hour and settles at 12. By evening she is talking.' },
+        miss: { text: 'No insulin, or the DKA rate: the glucose either stays at 37 or drops too fast.' } }
+    ] }
   }
   ];
 })(window);

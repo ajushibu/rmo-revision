@@ -1,8 +1,11 @@
-/* Hypoglycaemia: concepts and cases (Easy only for now).
+/* Hypoglycaemia: concepts and cases (easy + hard).
    Sources: eTG Hypoglycaemia in patients with diabetes (Diabetes, amended August 2022), as quoted in the Malleus deck; NDSS Managing hypoglycaemia fact sheet (February 2026);
    Diabetes Australia and ADS, Diabetes in hospital guide (v2, July 2022). */
 (function (w) {
   var o = function (q, t, fb, vit) { var r = { q: q, t: t, fb: fb }; if (vit) r.vit = vit; return r; };
+  var rule = function (q) { return function (why, x) { var r = { q: q, why: why }; for (var k in x || {}) r[k] = x[k]; return r; }; };
+  var N = rule('need'), G = rule('good'), S = rule('skip'), X = rule('harm');
+  var PL = function (c, m, r) { return { call: { best: [c[0]], ok: c[1] || [], why: c[2], crit: !!c[3] }, monitor: { best: [m[0]], ok: m[1] || [], why: m[2] }, review: { best: [r[0]], ok: r[1] || [], why: r[2] } }; };
   w.RMO_CONCEPTS = {
     'hy-sev': { n: 'Severe or not', tab: 1, r: 'Severe means they cannot treat themselves. Under 4 is a hypo.' },
     'hy-oral': { n: 'Oral glucose and the recheck', tab: 2, r: '15 g of fast glucose, recheck in 10 to 15 minutes, then a longer-acting carbohydrate.' },
@@ -38,7 +41,37 @@
         o('poor', 'Give his morning gliclazide as usual, with breakfast', 'The gliclazide is the cause. Withhold it.'),
         o('harm', 'Discharge back to dialysis in the morning on the same tablets', 'Kidney failure makes gliclazide build up. Sending him home unchanged risks a fatal hypo.')] }
     ],
-    ends: { hi: 'IV glucose, food, an infusion and no more gliclazide. No more hypos by morning.', mid: 'He is safe, but the plan for repeat hypos came late.', lo: 'He was found unrousable again at 5 am.' }
+    ends: { hi: 'IV glucose, food, an infusion and no more gliclazide. No more hypos by morning.', mid: 'He is safe, but the plan for repeat hypos came late.', lo: 'He was found unrousable again at 5 am.' },
+    hard: { debrief: 'Severe hypo with a cannula: IV glucose now. A sulfonylurea in kidney failure keeps coming back: an infusion, hourly checks, and stop the tablet.', steps: [
+      { label: 'Unrousable, glucose 1.8', tag: 'hy-iv', time: '01:20', window: 'Now: the first 15 minutes',
+        scene: 'Glucose 1.8. Responds to pain only. Cannula in the left forearm. What do you order?',
+        first: ['gluc_hypo'], firstWhy: 'He has a working cannula: IV glucose is the fastest fix.',
+        plan: PL(['reg', ['none'], 'A sulfonylurea hypo in kidney failure will come back: tell your registrar.'], ['q15', ['spo2'], 'Drowsy: close obs until he wakes.'], ['m20', ['m5'], 'Recheck the glucose 10 to 15 minutes after the dose.']),
+        orders: {
+          gluc_hypo: N('Glucose 10% 150 to 200 mL (or 20% 75 to 100 mL) over 15 minutes (eTG).', { d: [0, 1], harmDose: [3], crit: true }),
+          recovery: N('Recovery position, airway, nothing by mouth.'), bsl: N('Recheck in 10 to 15 minutes.'),
+          hold_su: N('Withhold the gliclazide.'), drugchart: G('Look for what else lowers the glucose.'), uec: G('Kidney function: why the gliclazide built up.'),
+          glucagon: S('He has a cannula: IV glucose is faster. Glucagon is for no IV access.', { d: [0], harmDose: [2] }),
+          oral_gluc: X('Drowsy: nothing by mouth.'),
+          ivc: S('He already has a working cannula.'),
+          cthead: S('Fix the glucose first; a scan only if he does not wake.')
+        },
+        ok: { text: 'He wakes within 5 minutes. Glucose 6.4, and he is hungry.', vit: { hr: 84 }, facts: ['01:30: glucose 6.4, awake'] },
+        miss: { text: 'Twenty minutes later he is still unrousable, glucose 1.6.', vit: { hr: 102 }, facts: ['Glucose 1.6 at 01:40'] } },
+      { label: 'An hour later, 2.9 again', tag: 'hy-why', time: '02:30', window: 'The rest of the night',
+        scene: 'He ate a sandwich, but an hour later the glucose is 2.9 again. What is the plan?',
+        plan: PL(['reg', [], 'Repeated hypos on a sulfonylurea: your registrar should know.'], ['routine', ['q15'], 'Awake now: routine obs, with hourly glucose checks.'], ['h1', [], 'Hourly glucose overnight.']),
+        orders: {
+          gluc10: N('A glucose 10% infusion to keep him above 5 while the gliclazide wears off (eTG: repeated IV glucose means ongoing glucose).', { d: [0, 2], crit: true }),
+          gluc_hypo: G('Treat this low first.', { d: [0, 1], harmDose: [3] }),
+          oral_gluc: G('He is awake now: oral glucose is fine for this low.', { d: [0, 1], harmDose: [2] }),
+          bsl: N('Hourly overnight.'), hold_su: N('Gliclazide stays withheld.'), carb: G('Food when awake.'),
+          diab_team: G('Diabetes team in the morning: he needs a different tablet.'),
+          glucagon: S('He has a cannula and is awake.', { harmDose: [2] })
+        },
+        ok: { text: 'On the infusion his glucose stays 6 to 9 overnight.' },
+        miss: { text: 'At 05:00 he is found unrousable again, glucose 1.4.', vit: { hr: 100 } } }
+    ] }
   },
   {
     id: 'hg2', title: 'The confused man at breakfast', time: '07:05', where: 'Surgical ward',
@@ -68,7 +101,33 @@
         o('poor', 'Keep the doubled dose and give a bedtime snack', 'A snack covering a dose that is too big still leaves him at risk overnight.'),
         o('ok', 'Leave it to the day team', 'Hand it over clearly, but someone must change tonight\'s dose before it is given.')] }
     ],
-    ends: { hi: 'Treated by mouth, rechecked, and the glargine put back to his usual dose. No more hypos.', mid: 'Safe, but the insulin plan was not quite right.', lo: 'Tonight\'s glargine was left out. He was ketotic by morning.' }
+    ends: { hi: 'Treated by mouth, rechecked, and the glargine put back to his usual dose. No more hypos.', mid: 'Safe, but the insulin plan was not quite right.', lo: 'Tonight\'s glargine was left out. He was ketotic by morning.' },
+    hard: { debrief: 'Awake and swallowing: 15 g of fast glucose and a recheck. Then fix the dose that caused it. Type 1 always keeps basal insulin.', steps: [
+      { label: 'Muddled before breakfast', tag: 'hy-oral', time: '07:05', window: 'Now: the next 15 minutes',
+        scene: 'Glucose 3.1. Sweaty and muddled, but talking and swallowing. What do you order?',
+        first: ['oral_gluc'], firstWhy: 'He can swallow: fast oral glucose now.',
+        plan: PL(['none', ['reg'], 'A nonsevere hypo you can treat: no call needed.'], ['routine', ['q15'], 'Awake and talking.'], ['m20', ['m5'], 'Recheck the glucose in 10 to 15 minutes.']),
+        orders: {
+          oral_gluc: N('15 g of fast glucose (or 20 g near 3), then recheck in 10 to 15 minutes.', { d: [0, 1], harmDose: [2], crit: true }),
+          bsl: N('Recheck in 10 to 15 minutes; repeat the glucose if still under 4.'),
+          carb: G('Breakfast once the glucose is above 4.'), drugchart: N('Look why: the glargine was doubled last night.'),
+          gluc_hypo: S('He can swallow: oral glucose first.', { harmDose: [2, 3] }),
+          glucagon: S('Not needed: he can swallow.', { harmDose: [2] })
+        },
+        ok: { text: 'Glucose 3.6 at 15 minutes; a second 15 g, then 7.2 after breakfast.', facts: ['07:40: glucose 7.2 after breakfast'] },
+        miss: { text: 'Nothing fast was given. At 07:30 he is drowsy, glucose 2.3.', vit: { hr: 112 } } },
+      { label: 'Tonight\'s glargine', tag: 'hy-why', time: '16:00', window: 'Before tonight\'s dose',
+        scene: 'The nurse asks what to do about tonight\'s glargine. It was doubled last night for high readings.',
+        plan: PL(['none', [], 'A chart change you can make.'], ['routine', [], 'Routine obs.'], ['am', ['h4'], 'Check the morning glucose and adjust.']),
+        orders: {
+          basal: N('Back to his usual glargine dose (or a little less). Never omit basal insulin in type 1.', { d: [0, 1], harmDose: [2], crit: true }),
+          prandial: G('Usual aspart with meals.', { d: [1], harmDose: [2] }),
+          corr_ins: G('A correction scale alongside his usual insulin is fine.', { d: [0], harmDose: [1] }),
+          bsl: N('Before meals and at bedtime.'), diab_team: G('Type 1 with a hypo: the diabetes team can help set doses.')
+        },
+        ok: { text: 'No more hypos. Glucose 6 to 11 the next day.' },
+        miss: { text: 'The glargine was left out. By morning the glucose is 19 and the ketones 2.1.' } }
+    ] }
   },
   {
     id: 'hg3', title: 'Found on the bathroom floor', time: '03:50', where: 'Medical ward',
@@ -93,7 +152,33 @@
         o('poor', 'No changes: it was a one-off', 'Severe hypos come back in the next 24 to 48 hours.'),
         o('ok', 'Reduce the insulin and leave the checks as they were', 'Right change, but checks need to be more frequent for the next day or two.')] }
     ],
-    ends: { hi: 'Glucagon, then IV glucose, less insulin and close checks. No more hypos.', mid: 'He is safe, but the follow-up plan was thin.', lo: 'Another severe hypo the next night.' }
+    ends: { hi: 'Glucagon, then IV glucose, less insulin and close checks. No more hypos.', mid: 'He is safe, but the follow-up plan was thin.', lo: 'Another severe hypo the next night.' },
+    hard: { debrief: 'No IV access: glucagon 1 mg IM, then a cannula and IV glucose. Glucagon works less well after alcohol or in liver disease. Watch for 24 to 48 hours and cut the insulin.', steps: [
+      { label: 'Fitting, no IV', tag: 'hy-iv', time: '03:50', window: 'Now: the first 10 minutes',
+        scene: 'Found on the bathroom floor, twitching, now drowsy. Glucose 1.6. The cannula has tissued. What do you order?',
+        first: ['glucagon'], firstWhy: 'No IV access: glucagon now, while someone puts in a new cannula.',
+        plan: PL(['met', ['reg'], 'A fitting, unrousable patient meets the MET criteria in most hospitals.'], ['q15', ['spo2'], 'Close obs until awake.'], ['m20', ['m5'], 'Recheck the glucose 10 to 15 minutes after treatment.']),
+        orders: {
+          glucagon: N('Glucagon 1 mg IM (eTG).', { d: [0], harmDose: [2], crit: true }),
+          recovery: N('Recovery position, airway, nothing by mouth.'), ivc: N('A new cannula for IV glucose.'), bsl: N('Recheck in 10 to 15 minutes.'),
+          gluc_hypo: G('IV glucose once the cannula is in.', { d: [0, 1], harmDose: [3] }),
+          oral_gluc: X('Drowsy after a seizure: nothing by mouth.'),
+          cthead: G('He fell and has liver disease: once the glucose is fixed, think about a head injury.')
+        },
+        ok: { text: 'Glucagon in, then a new cannula and IV glucose. He wakes, glucose 5.8.', facts: ['04:10: awake, glucose 5.8'] },
+        miss: { text: 'Treatment waited for a cannula. He fits again at 04:05.', vit: { hr: 124 } } },
+      { label: 'The next morning', tag: 'hy-why', time: '08:00', window: 'The next 48 hours',
+        scene: 'He is stable, eating a little. He has basal insulin charted tonight. What do you hand over?',
+        plan: PL(['none', ['reg'], 'Stable now: hand over the plan.'], ['routine', [], 'Routine obs.'], ['h4', ['h1'], 'Frequent glucose checks for the next 24 to 48 hours.']),
+        orders: {
+          basal: N('Reduce his basal insulin: poor eating and liver disease.', { d: [1], harmDose: [], crit: true }),
+          bsl: N('Frequent checks for the next 24 to 48 hours: severe hypos recur then (eTG).'),
+          carb: G('Regular meals and snacks.'), diab_team: N('Diabetes team review.'),
+          gluc10: G('A glucose infusion if he is not eating.', { d: [0, 2] })
+        },
+        ok: { text: 'No more hypos.' },
+        miss: { text: 'Another severe hypo the next night.' } }
+    ] }
   }
   ];
 })(window);
