@@ -240,10 +240,90 @@
   }
   function undoRate() {
     if (!undo) return;
+    if (missPick && missPick.id === undo.id) missPick = null;
+    MQ = MQ.filter(function (e) { return !(e.card === undo.id && e.t === undo.at); }); missKeep();
     if (undo.skip) { S.skipRev[undo.id] = { on: false, t: Date.now() }; undo = null; save(); return; }
     if (undo.prev) { undo.prev.t = Date.now(); S.items[undo.id] = undo.prev; }
     else { delete S.items[undo.id]; S.dead[undo.id] = Date.now(); }
     undo = null; save();
+  }
+  /* ---------- missed parts (shared with the Kindle and LearnHarness through the server table rmo_card_misses) ----------
+     A part is one answer line you missed. The card front shows its cue, never the answer: lines tapped here are named by position
+     ("Line 3 of 5"), and the LearnHarness tutor writes a question for the part ("How often do you check the sodium?"), which replaces
+     the position (a strong cue). missCue() is the server's fallback rule (rmo_miss_cue). Amber when missed once, red and bold with "Missed N×" when missed again.
+     Good or Easy on the card twice in a row clears it; Again resets that count. After Again or Hard on Revise you tap the lines
+     you missed (missPick). Events queue in localStorage rmo-miss-q and go to the server in syncNow (rmo_miss_events); the server's
+     rules are the truth, and the local copy (rmo-misses) applies the same rules meanwhile, so it works offline. */
+  var MISS = {}, MQ = [], missPick = null, missChanged = false;
+  try { MISS = JSON.parse(localStorage.getItem('rmo-misses') || '{}') || {}; } catch (e) { MISS = {}; }
+  try { MQ = JSON.parse(localStorage.getItem('rmo-miss-q') || '[]') || []; } catch (e) { MQ = []; }
+  function missKeep() { try { localStorage.setItem('rmo-misses', JSON.stringify(MISS)); localStorage.setItem('rmo-miss-q', JSON.stringify(MQ)); } catch (e) {} }
+  function missKey(line) { return String(line).toLowerCase().replace(/[\W_]+/g, ''); }
+  function missCue(line) {
+    var l = String(line || '').replace(/\s+/g, ' ').trim(), m = /^([^:→]{1,48}):/.exec(l), a = l.indexOf('→'), w, tot, k = 0, i;
+    if (m && m[1].trim()) return m[1].trim();
+    if (a >= 1 && a <= 59) return l.split('→')[0].trim() + ' →';
+    w = l.split(' '); tot = w.length;
+    for (i = 0; i < Math.min(tot, 4); i++) { if (/\d/.test(w[i])) break; k = i + 1; }
+    if (k >= tot - 1) k = Math.min(k, Math.max(tot - 2, 1), 2);   // never give away a short line
+    if (k === 0 || tot <= 1) return 'part of the answer';
+    return w.slice(0, k).join(' ') + ' …';
+  }
+  function missLines(k) { return String(k || '').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l && l.charAt(0) !== '('; }); }
+  function missApply(card, r, t, lines) {
+    var list = MISS[card] || [];
+    if (r === 'again') list.forEach(function (p) { if ((p.lo || 0) < t && (p.lm || 0) < t) p.ok = 0; });
+    if ((r === 'again' || r === 'hard') && lines && lines.length) lines.forEach(function (o) {
+      if (typeof o === 'string') o = { line: o };
+      var p = list.filter(function (x) { return missKey(x.line) === missKey(o.line); })[0];
+      if (!p) { p = { line: o.line, cue: o.cue || missCue(o.line), n: 0, ok: 0, lm: 0, lo: 0 }; list.push(p); }
+      else if (o.strong && o.cue) p.cue = o.cue;
+      if ((p.lm || 0) < t) { p.n++; p.ok = 0; p.lm = t; }
+    });
+    if (r === 'good' || r === 'easy') list = list.filter(function (p) { if ((p.lm || 0) < t && (p.lo || 0) < t) { p.ok++; p.lo = t; } return p.ok < 2; });
+    if (list.length) MISS[card] = list; else delete MISS[card];
+  }
+  function missEvent(card, r, t, lines) {
+    MQ.push({ card: card, r: r, t: t, lines: lines || [] });
+    missApply(card, r, t, lines); missKeep();
+    if (window.RMOSync) window.RMOSync.soon();
+  }
+  function missBlock(id) {
+    var list = (MISS[id] || []).slice().sort(function (a, b) { return b.n - a.n || (b.lm || 0) - (a.lm || 0); });
+    if (!list.length) return '';
+    var hot = list[0].n >= 2;
+    return '<div class="missb' + (hot ? ' hot' : '') + '"><b>' + (hot ? 'You keep missing this' : 'You missed this last time') + '</b><ul>' + list.map(function (p) {
+      return '<li' + (p.n >= 2 ? ' class="hot"' : '') + '>' + (p.n >= 2 ? '<span class="mx">Missed ' + p.n + '×</span> ' : '') + esc(p.cue) + '</li>';
+    }).join('') + '</ul></div>';
+  }
+  function missPickView() {
+    var f = findCard(missPick.id); if (!f) { missPick = null; return ''; }
+    var lines = missLines(f.it.k), q = qSplit(f.it.t), n = Object.keys(missPick.sel).filter(function (i) { return missPick.sel[i]; }).length, t = byId(f.tid);
+    return '<section class="flash mpick" aria-live="polite"><p class="ctx">' + (t ? '<a href="#/t/' + f.tid + '">' + esc(t.name) + '</a>' : '') + '<span>Which part did you miss?</span></p><h2 class="qh">' + esc(q.h) + '</h2>' +
+      '<p class="mphint">You pressed <b class="m-' + missPick.how + '">' + (missPick.how === 'again' ? 'Again' : 'Hard') + '</b>. Tap the line' + (lines.length > 1 ? 's' : '') + ' you missed. Next time the card will remind you, without showing the answer.</p>' +
+      '<div class="mplist">' + lines.map(function (l, i) { var on = !!missPick.sel[i]; return '<button type="button" class="mpl' + (on ? ' on' : '') + '" data-mpl="' + i + '" aria-pressed="' + on + '"><i class="mpdot" aria-hidden="true"></i><span class="kbody">' + kfmt(l) + '</span>' + (i < 9 ? KH(String(i + 1)) : '') + '</button>'; }).join('') + '</div>' +
+      '<div class="mpbtns"><button type="button" class="btn primary big" data-mp="done">' + (n ? 'Save ' + n + ' missed' : 'Done') + KH('Enter') + '</button><button type="button" class="btn" data-mp="skip">Skip' + KH('Esc') + '</button></div></section>';
+  }
+  function missFinish(keep, quiet) {
+    if (!missPick) return;
+    var f = findCard(missPick.id), lines = f ? missLines(f.it.k) : [], pick = [];
+    if (keep) Object.keys(missPick.sel).forEach(function (i) { if (missPick.sel[i] && lines[i]) pick.push({ line: lines[i], cue: 'Line ' + (+i + 1) + ' of ' + lines.length }); });
+    missEvent(missPick.id, missPick.how, missPick.t, pick);
+    missPick = null;
+    if (!quiet) { keepScroll = false; render(); }
+  }
+  function missSync() {
+    if (!sess) return Promise.resolve();
+    var sent = MQ.slice(), was = JSON.stringify(MISS);
+    return (sent.length ? api('/rest/v1/rpc/rmo_miss_events', { method: 'POST', auth: true, body: { events: sent } }) : Promise.resolve()).then(function () {
+      MQ = MQ.filter(function (e) { return sent.indexOf(e) < 0; }); missKeep();
+      return api('/rest/v1/rmo_card_misses?select=card_id,line,cue,n,ok,last_miss,last_ok&resolved=eq.false&user_id=eq.' + sess.uid, { auth: true });
+    }).then(function (rows) {
+      var m = {};
+      (rows || []).forEach(function (r) { (m[r.card_id] = m[r.card_id] || []).push({ line: r.line, cue: r.cue, n: +r.n, ok: +r.ok, lm: +r.last_miss, lo: +r.last_ok }); });
+      MISS = m; MQ.forEach(function (e) { missApply(e.card, e.r, e.t, e.lines || []); });
+      missKeep(); if (JSON.stringify(MISS) !== was) missChanged = true;
+    }).catch(function () { /* the queue stays; it goes at the next sync */ });
   }
   /* Revise order, as in Anki: today's cards in learning that are due now (oldest first), then due reviews (oldest due date first, shuffled daily; learning cards left over from an earlier day join these), then new cards.
      When nothing else is left, cards in learning due within 20 minutes are shown early (learn ahead). wait = cards in learning still to come back today. */
@@ -425,9 +505,10 @@
         fix(); store();
         return api('/rest/v1/rmo_revision_state', { method: 'POST', auth: true, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: sess.uid, data: S, updated_at: new Date().toISOString() } });
       });
+    }).then(function () { return missSync();
     }).then(function () {
       busy = false; setSync('ok');
-      if (JSON.stringify(S) !== before) softRender();
+      if (JSON.stringify(S) !== before || missChanged) { missChanged = false; softRender(); }
       if (again) { again = false; syncNow(); }
     }).catch(function (e) {
       busy = false;
@@ -1017,9 +1098,11 @@
       h += '<p class="meta">Nothing to recall right now. Items you rate come back on their date. To add a topic, open it and press "Studied today".</p><p><a class="btn" href="#/topics">Browse topics</a></p>';
       return shell(h, { page: 'revise' });
     }
+    if (missPick) { var mpv = missPickView(); if (mpv) return shell(h + mpv, { page: 'revise' }); }
     var x = q.all[0], t = byId(x.tid), st = itState(x.it.id);
     rvCur = x.it.id; rtShown = x.it.id; if (optFor !== x.it.id) { optFor = x.it.id; optOpen = false; }
     h += '<section class="flash" aria-live="polite"><p class="ctx"><a href="#/t/' + x.tid + '">' + esc(t.name) + '</a><span>' + SECT[x.it.g || 'Y'] + (x.it.p === 1 ? ', must know' : '') + (st.k === 'new' ? ', first time' : '') + '</span></p>' + (function () { var q = qSplit(x.it.t); return q.a.length ? '<h2 class="qh">' + esc(q.h) + '</h2><ul class="asks">' + q.a.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<h2>' + esc(q.h) + '</h2>'; })();
+    h += missBlock(x.it.id);
     if (hasNote(x.it.id)) h += '<div class="mynote"><b>Your note from last time</b>' + noteBody(x.it.id) + nimgStrip(x.it.id, false) + '</div>';
     if (!revealed) h += '<p class="meta">Say the answer to yourself first.</p><button class="btn primary big" data-act="reveal">Show answer' + KH('Space') + '</button><div class="ratebar">' + optBar(x, q, false) + '</div><i class="rbend"></i>';
     else h += staleLine(x.it) + '<div class="answer kbody">' + (x.it.k ? kfmt(x.it.k) : 'No key point written for this item.') + '</div>' + cardPics(x.it.id) + srcInfo(x.it) + optLines(x) + '<div class="ratebar">' + rateButtons(x.it.id, true) + optBar(x, q, true) + '</div><i class="rbend"></i>';
@@ -1157,7 +1240,7 @@
     if (window.RMOFocus) window.RMOFocus.paint();
     rtTick(false);
   }
-  window.addEventListener('hashchange', function () { revealed = false;  render(); });
+  window.addEventListener('hashchange', function () { revealed = false; if (missPick && location.hash.indexOf('#/revise') !== 0) missFinish(false, true); render(); });
   function topicId() { return route[1]; }
 
   var lastSel = null;
@@ -1291,7 +1374,9 @@
     if ((el = e.target.closest('[data-mkcase]'))) { optOpen = false; var mid = el.getAttribute('data-mkcase'), cur = S.caseReq[mid] && S.caseReq[mid].on; S.caseReq[mid] = { on: !cur, t: Date.now(), topic: el.getAttribute('data-tp') || '' }; var cb2 = document.querySelector('[data-ctx="' + mid + '"]'); if (cb2) setCtx(mid, cb2.value); save(); keepScroll = true; render(); return; }
     if ((el = e.target.closest('[data-rv]'))) { lockUntil = Date.now() + 350; var rid = el.getAttribute('data-rv'); openSet[rid] = !openSet[rid]; keepScroll = true; render(); return; }
     if ((el = e.target.closest('[data-lvl]'))) { revLevel = el.getAttribute('data-lvl'); try { localStorage.setItem('rmo-revlevel', revLevel); } catch (er) {} revealed = false; keepScroll = false; render(); return; }
-    if ((el = e.target.closest('[data-rate]'))) { var iid = el.getAttribute('data-it'); lockUntil = Date.now() + 700; var nb = document.querySelector('[data-note="' + iid + '"]'); if (nb) setNote(iid, nb.value); var cb = document.querySelector('[data-ctx="' + iid + '"]'); if (cb) setCtx(iid, cb.value); var wasNew = itState(iid).k === 'new'; if (!rate(iid, el.getAttribute('data-rate'))) { render(); return; } rvCur = null; rtRated(iid, wasNew ? 'n' : 'd'); rtPublish(false); save(); setTimeout(function () { if (undo && Date.now() - undo.at >= 8000) { var u = document.querySelector('.undo'); if (u) u.remove(); } }, 8100); delete openSet[iid]; revealed = false; keepScroll = route[0] !== 'revise'; render(); return; }
+    if ((el = e.target.closest('[data-mpl]')) && missPick) { var mi = el.getAttribute('data-mpl'); missPick.sel[mi] = !missPick.sel[mi]; keepScroll = true; render(); return; }
+    if ((el = e.target.closest('[data-mp]')) && missPick) { missFinish(el.getAttribute('data-mp') === 'done'); return; }
+    if ((el = e.target.closest('[data-rate]'))) { var iid = el.getAttribute('data-it'); lockUntil = Date.now() + 700; var nb = document.querySelector('[data-note="' + iid + '"]'); if (nb) setNote(iid, nb.value); var cb = document.querySelector('[data-ctx="' + iid + '"]'); if (cb) setCtx(iid, cb.value); var wasNew = itState(iid).k === 'new'; var mhow = normHow(el.getAttribute('data-rate')); if (!rate(iid, mhow)) { render(); return; } if (route[0] === 'revise' && (mhow === 'again' || mhow === 'hard') && missLines((findCard(iid) || { it: {} }).it.k).length) missPick = { id: iid, how: mhow, t: undo.at, sel: {} }; else missEvent(iid, mhow, undo.at, []); rvCur = null; rtRated(iid, wasNew ? 'n' : 'd'); rtPublish(false); save(); setTimeout(function () { if (undo && Date.now() - undo.at >= 8000) { var u = document.querySelector('.undo'); if (u) u.remove(); } }, 8100); delete openSet[iid]; revealed = false; keepScroll = route[0] !== 'revise'; render(); return; }
     if (e.target.closest('[data-side-toggle]')) { try { if (sideOff()) localStorage.removeItem('rmo-side'); else localStorage.setItem('rmo-side', 'off'); } catch (er) {} applySide(); return; }
     if ((el = e.target.closest('[data-fs-set]'))) { if (window.RMOFont) window.RMOFont.set(parseFloat(el.getAttribute('data-fs-set'))); keepScroll = true; render(); return; }
     if ((el = e.target.closest('[data-look-set]'))) { if (window.RMOLook) window.RMOLook.set(el.getAttribute('data-look-set')); keepScroll = true; render(); return; }
@@ -1376,6 +1461,7 @@
     if (e.repeat) { if (e.key === ' ') e.preventDefault(); return; }
     var k = e.key === ' ' ? 'space' : (e.key || '').toLowerCase(), el = null;
     function pick(sel) { var b = document.querySelector(sel); if (b) { if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur(); b.click(); } }
+    if (missPick) { if (/^[1-9]$/.test(k)) { e.preventDefault(); pick('[data-mpl="' + (k - 1) + '"]'); } else if (k === 'enter') { e.preventDefault(); pick('[data-mp="done"]'); } else if (k === 'escape') { e.preventDefault(); pick('[data-mp="skip"]'); } return; }
     if (optOpen) { if (k === 'escape') { e.preventDefault(); pick('.optsheet [data-opt="close"]'); } return; }
     if (k === 's') { var kl = document.querySelector('.optbar a.obtn'); if (kl) { e.preventDefault(); kl.click(); } return; }
     if (k === 'n') { e.preventDefault(); pick('.optbar [data-opt="note"]'); return; }

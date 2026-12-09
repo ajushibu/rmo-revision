@@ -218,11 +218,12 @@ function RMORevision:showQuestion()
     local e = q.all[1]
     local title = string.format("%s   (%d left, %s)", e.topic, #q.all, clock(self.sessSecs or 0))
     local status = string.format("%d left   %s", #q.all, clock(self.sessSecs or 0))
-    self:card(e, status, Core.questionHtml(e.card.t, "q"), {
+    local misses = (self.settings:readSetting("misses", {}) or {})[e.card.id]
+    self:card(e, status, Core.questionHtml(e.card.t, "q") .. Core.missHtml(misses), {
         { { text = _("Show answer"), callback = function() self:showAnswer(e) end } },
         { { text = _("Bring back later"), callback = function() self:bringBack(e) end },
           { text = _("Stop"), callback = function() self:finish() end } },
-    }, title, e.card.t)
+    }, title, e.card.t .. Core.missText(misses))
 end
 
 function RMORevision:showAnswer(e)
@@ -388,6 +389,7 @@ function RMORevision:syncNow(verbose)
         for id, t in pairs(d.topics or {}) do if type(t) == "table" and type(t.studied) == "string" and t.studied ~= "" then studied[id] = t.studied end end
         s:saveSetting("studied", studied)
         s:saveSetting("skipRev", d.skipRev or {})
+        s:saveSetting("misses", type(d.misses) == "table" and d.misses or {})
         -- Clear a rating only once the server shows it back; anything it did not keep stays here to send again.
         local kept, left = {}, 0
         if pushed then

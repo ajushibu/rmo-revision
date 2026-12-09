@@ -606,3 +606,28 @@ button:not(:disabled):active, a[href]:active, summary:active, label:active, [rol
 .fsheet .btns { display: flex; gap: 10px; }
 .fsheet .btns .btn { flex: 1; min-height: 50px; }
 .fsheet > .btn:not(.big) { min-height: 46px; }
+
+/* Missed parts on the card front (missBlock) and the line picker after Again/Hard (missPickView) */
+.missb { background: var(--shaky-t); color: var(--ink); border-radius: 14px; padding: 10px 14px; margin: 8px 0 12px; }
+.missb > b { color: var(--shaky); }
+.missb ul { margin: 4px 0 0; padding-left: 20px; }
+.missb li { margin: 3px 0; }
+.missb.hot { background: var(--due-t); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--due) 35%, transparent); }
+.missb.hot > b { color: var(--due); }
+.missb li.hot { font-weight: 650; }
+.missb .mx { display: inline-block; color: var(--due); font-weight: 750; font-size: calc(12px * var(--fs,1)); background: color-mix(in srgb, var(--due) 14%, transparent); border-radius: 999px; padding: 1px 8px; margin-right: 2px; vertical-align: 1px; }
+.mphint { color: var(--mut); margin: 0 0 14px; max-width: 60ch; }
+.mphint .m-again { color: var(--due); }
+.mphint .m-hard { color: var(--shaky); }
+.mplist { display: flex; flex-direction: column; gap: 8px; margin: 0 0 18px; }
+.mpl { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--pane); color: var(--ink); font: inherit; font-size: calc(16px * var(--fs,1)); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mpl:active { opacity: .75; }
+.mpl.on { border-color: color-mix(in srgb, var(--due) 55%, transparent); background: var(--due-t); }
+.mpl .kbody { flex: 1; min-width: 0; }
+.mpl .kbody .kl { display: block; margin: 0; }
+.mpl .kh { margin-left: auto; }
+.mpdot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); margin-top: 1px; position: relative; box-sizing: border-box; }
+.mpl.on .mpdot { background: var(--due); border-color: var(--due); }
+.mpl.on .mpdot::after { content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.mpbtns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.flash.mpick { margin-bottom: 96px; }   /* room for the Undo bar (and the tab bar on a phone) below Save and Skip */

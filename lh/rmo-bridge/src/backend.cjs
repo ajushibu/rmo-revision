@@ -33,9 +33,9 @@ exports.activate = (ctx) => {
     try {
       const s = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (s && s.v > 1) throw new Error('This RMO bridge data was written by a newer version of the plugin. Update the plugin.');
-      return Object.assign({ v: 1, token: null, pending: {}, log: [], snap: null, lastSync: null, lastError: null }, s);
+      return Object.assign({ v: 1, token: null, pending: {}, missq: [], log: [], snap: null, lastSync: null, lastError: null }, s);
     } catch (e) {
-      if (e.code === 'ENOENT') return { v: 1, token: null, pending: {}, log: [], snap: null, lastSync: null, lastError: null };
+      if (e.code === 'ENOENT') return { v: 1, token: null, pending: {}, missq: [], log: [], snap: null, lastSync: null, lastError: null };
       throw e;
     }
   }
@@ -105,11 +105,17 @@ exports.activate = (ctx) => {
     return d <= 0 ? (d === 0 ? 'due today' : 'overdue by ' + (-d) + ' day' + (d === -1 ? '' : 's')) : 'not due for ' + d + ' day' + (d === 1 ? '' : 's');
   }
 
+  // The answer lines a learner can miss: what the RMO app offers to tap (no blank lines, no "(" notes or sources).
+  function ansLines(a) { return String(a || '').split('\n').map(l => l.trim()).filter(l => l && l.charAt(0) !== '('); }
+  function norm(x) { return String(x).toLowerCase().replace(/[\W_]+/g, ''); }
+
   async function syncNow() {
     if (!st.token) throw new Error('Not linked to RMO yet. Open this plugin\'s settings and type the 4-digit Kindle code from the RMO app (Settings > Kindle).');
     const run = busy.then(async () => {
       const sent = Object.assign({}, st.pending);
       if (Object.keys(sent).length) await rpc('rmo_kindle_push', { tok: st.token, ratings: sent });
+      const misq = (st.missq || []).slice();   // which answer lines were missed (after the ratings, so the counts line up)
+      if (misq.length) { await rpc('rmo_bridge_misses', { tok: st.token, events: misq }); st.missq = (st.missq || []).filter(e => misq.indexOf(e) < 0); save(); }
       const snap = await rpc('rmo_bridge_pull', { tok: st.token });
       st.snap = snap;
       // keep anything the server did not show back, so nothing is lost silently
@@ -151,7 +157,7 @@ exports.activate = (ctx) => {
     const data = await topic(String(input.topic || '').trim());
     let all = {}, linked = false;
     if (st.token) { await fresh(); all = items(); linked = true; }
-    const s = st.snap || {}, notes = s.notes || {}, cx = s.ctx || {}, edits = s.edits || {}, skip = s.skipRev || {};
+    const s = st.snap || {}, notes = s.notes || {}, cx = s.ctx || {}, edits = s.edits || {}, skip = s.skipRev || {}, misses = s.misses || {};
     const now = Date.now();
     let out = '# RMO topic: ' + data.name + ' (id ' + data.id + ')\n';
     if (data.flag) out += '\nHow far to trust the local numbers: ' + data.flag + '\n';
@@ -166,7 +172,10 @@ exports.activate = (ctx) => {
         const e = edits[c.id] || {}, q = e.q || c.t, a = e.a || c.k;
         const stt = stateOf(all, c.id, now);
         out += '\nCard ' + c.id + (c.p ? ' (must know)' : '') + (linked ? ' | ' + stt.level + ', ' + whenText(stt, now) : '') + ((skip[c.id] || {}).on ? ' | removed from revision by the learner' : '') + '\n';
-        out += 'Question: ' + q.replace(/\n/g, ' ') + '\nAnswer:\n' + a + '\n';
+        const lines = ansLines(a), notesOnly = String(a).split('\n').filter(l => l.trim().charAt(0) === '(');
+        out += 'Question: ' + q.replace(/\n/g, ' ') + '\nAnswer (numbered lines):\n' + lines.map((l, i) => 'L' + (i + 1) + ' ' + l).join('\n') + (notesOnly.length ? '\n' + notesOnly.join('\n') : '') + '\n';
+        const ms = (misses[c.id] || []);
+        if (ms.length) out += 'KEEPS MISSING (shown on the front of this card in the RMO app and Kindle): ' + ms.map(m => { const k = lines.findIndex(l => norm(l) === norm(m.line)); return (k >= 0 ? 'L' + (k + 1) : '"' + m.line + '"') + ' missed ' + m.n + 'x' + (m.ok ? ' (' + m.ok + ' correct since)' : '') + ', prompt: "' + m.cue + '"'; }).join('; ') + '\n';
         if (notes[c.id]) out += 'Learner\'s note (what they missed before): ' + notes[c.id] + '\n';
         if (cx[c.id]) out += 'Learner\'s extra context: ' + cx[c.id] + '\n';
       }
@@ -201,13 +210,25 @@ exports.activate = (ctx) => {
       st.log.push(entry); trimLog(); save();
       return { line: id + ': not changed, not due until ' + stt.s.due + ' (a correct answer before the due date does not move a review card)', details: { card: id, rating: how, applied: false, note: 'early' } };
     }
+    let missedOut = [];
+    if (Array.isArray(input.missed) && input.missed.length) {
+      if (how !== 'again' && how !== 'hard') throw new Error(id + ': missed lines go only with again or hard.');
+      const ed = (st.snap && st.snap.edits || {})[id] || {}, lines = ansLines(ed.a || card.k);
+      for (const m of input.missed.slice(0, 12)) {
+        const k = Math.round(+m.line) - 1;
+        if (!(k >= 0 && k < lines.length)) throw new Error(id + ': missed line ' + m.line + ' does not exist (the answer has ' + lines.length + ' numbered lines).');
+        const qn = String(m.question || '').trim().slice(0, 120);
+        missedOut.push({ line: lines[k], cue: qn || 'Line ' + (k + 1) + ' of ' + lines.length, strong: !!qn });
+      }
+    }
     const n = srNext(base, how, id, now, today());
     n.last = today(); n.r = how; n.t = now;
     st.pending[id] = n;
+    if (missedOut.length) { st.missq = st.missq || []; st.missq.push({ card: id, r: how, t: now, lines: missedOut }); entry.missed = missedOut.map(m => m.cue); }
     entry.applied = true; entry.next = srSpan(n, now); entry.due = n.due;
     if (fixing) fixing.replaced = true;
     st.log.push(entry); trimLog(); save();
-    return { entry, line: id + ' rated ' + HOW_WORD[how] + (fixing ? ' (corrected)' : '') + ': back in ' + entry.next, details: { card: id, rating: how, applied: true, next: entry.next, q: entry.q } };
+    return { entry, line: id + ' rated ' + HOW_WORD[how] + (fixing ? ' (corrected)' : '') + ': back in ' + entry.next + (entry.missed ? '; missed part(s) recorded: ' + entry.missed.join(' / ') : ''), details: { card: id, rating: how, applied: true, next: entry.next, q: entry.q, missed: entry.missed || [] } };
   }
   /* Rate one or many cards, then send them to RMO in one sync. */
   async function rateBatch(list, context) {
@@ -251,6 +272,7 @@ exports.activate = (ctx) => {
       'Two ways to run a session. Full lesson (the learner is new to the topic, or asks to be taught): probe first, then teach the picture, then re-ask what they missed. Quick review (the learner says they already know it, asks for review or revision, or time is short; the default for a topic they have studied): aim for about 15 minutes. Ask the cards that are due, weak or in learning first (cards not due cannot be moved by a correct answer, so skip them unless the learner asks), mostly as short ward scenarios that each test two to four cards. Rate as you go, teach only what was missed (briefly, tied into the picture), re-ask each miss once near the end, and finish with a short list of the ratings.',
       'Asking: one card or one scenario at a time, in your own words, without giving the answer away. Use the learner\'s notes (what they missed before) to aim the questions.',
       'Rating, as Anki would: the first time a card comes up in this session (in your probe, a quiz or a scenario) and the learner answers before you have explained it, rate it straight away with rmo_rate (or rmo_rate_many for several cards in one scenario). Missed or wrong = again. After teaching, ask a missed card once more later in the session (after other material, not immediately): rate that second answer too (it is the relearning step; good brings it back tomorrow). Rate each card at most twice per session, and never rate a card on an answer given right after you explained it. again = wrong, or missed a must-know part (a number, dose or key step); hard = right but needed a hint, unsure, or missed a minor part; good = right and complete; easy = instant, complete and confident. Give a short reason. Tell the learner the rating; if they disagree, call rmo_rate again with correct_previous true. These ratings change the learner\'s real revision schedule, so rate as an honest examiner, not generously.',
+      'Missed parts: rmo_topic numbers each answer line (L1, L2...) and marks parts the learner KEEPS MISSING, with counts. Whenever such a card comes up, ask for those parts explicitly, every time, and do not rate the card good unless they produced them. When you rate again or hard, list the missed lines in missed, each with a short question that asks for that part without giving the answer (for example: How often do you check the sodium during correction?). Those questions appear on the front of the card in the RMO app and on the Kindle until the learner gets the card right twice in a row.',
       'If the learner asks you to rate an earlier part of the session, rate each card from their first answer to it in this session, only where they answered before you explained that point, with the same rules, using rmo_rate_many.'
     ].join('\n')
   });
@@ -269,13 +291,14 @@ exports.activate = (ctx) => {
           card: { type: 'string', minLength: 1, maxLength: 40, description: 'Card id from rmo_topic, for example hn3' },
           rating: { type: 'string', enum: ['again', 'hard', 'good', 'easy'] },
           reason: { type: 'string', minLength: 1, maxLength: 400, description: 'What the learner got right or missed' },
-          correct_previous: { type: 'boolean', description: 'True to replace your earlier rating of this card in this session (the learner disagreed)' } },
+          correct_previous: { type: 'boolean', description: 'True to replace your earlier rating of this card in this session (the learner disagreed)' },
+          missed: { type: 'array', maxItems: 12, description: 'With again or hard: the answer lines (L numbers from rmo_topic) the learner missed, each with a short question that asks for that part without giving the answer, e.g. How often do you check the sodium during correction?', items: { type: 'object', properties: { line: { type: 'integer', minimum: 1 }, question: { type: 'string', maxLength: 120 } }, required: ['line', 'question'], additionalProperties: false } } },
           required: ['card', 'rating', 'reason'], additionalProperties: false },
         execute: async (_id, input, signal) => { if (signal && signal.aborted) throw new Error('cancelled'); return toolRate(input, context); } },
       { name: 'rmo_rate_many', label: 'RMO ratings', description: 'Rate several RMO recall cards at once (for example all the cards one ward scenario tested), from the learner\'s own answers. Same rules and effect as rmo_rate.',
         parameters: { type: 'object', properties: { ratings: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'object', properties: {
           card: { type: 'string', minLength: 1, maxLength: 40 }, rating: { type: 'string', enum: ['again', 'hard', 'good', 'easy'] },
-          reason: { type: 'string', minLength: 1, maxLength: 400 }, correct_previous: { type: 'boolean' } }, required: ['card', 'rating', 'reason'], additionalProperties: false } } },
+          reason: { type: 'string', minLength: 1, maxLength: 400 }, correct_previous: { type: 'boolean' }, missed: { type: 'array', maxItems: 12, description: 'With again or hard: the answer lines (L numbers from rmo_topic) the learner missed, each with a short question that asks for that part without giving the answer, e.g. How often do you check the sodium during correction?', items: { type: 'object', properties: { line: { type: 'integer', minimum: 1 }, question: { type: 'string', maxLength: 120 } }, required: ['line', 'question'], additionalProperties: false } } }, required: ['card', 'rating', 'reason'], additionalProperties: false } } },
           required: ['ratings'], additionalProperties: false },
         execute: async (_id, input, signal) => { if (signal && signal.aborted) throw new Error('cancelled'); return toolRateMany(input, context); } }
     ]

@@ -31,6 +31,10 @@ p { margin: 0 0 0.5em 0; }
 .arrow { margin: 0 0 0.45em 1.2em; }
 .note { margin: 0 0 0.45em 1.2em; color: #444444; font-style: italic; }
 hr { border: 0; border-top: 1px solid #000000; margin: 0.6em 0; }
+.miss { border: 1px solid #000000; padding: 0.3em 0.5em; margin: 0.5em 0 0.4em 0; }
+.miss.hot { border: 3px solid #000000; }
+.mh { font-weight: bold; margin: 0 0 0.2em 0; }
+.mi { margin: 0 0 0.15em 0; }
 ]]
 
 function CardView:init()

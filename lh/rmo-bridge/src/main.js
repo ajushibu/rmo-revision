@@ -89,6 +89,7 @@ export function activate(ctx) {
         for (const o of tool.output.many) {
           const row = el(doc, 'div', 'rmob-tool'), b = el(doc, 'span');
           row.append(b, el(doc, 'b', null, ' ' + o.card + ' '), el(doc, 'span', 'rmob-muted', o.applied ? 'back in ' + o.next : (o.note === 'early' ? 'not due yet, schedule unchanged' : 'not counted twice')));
+          if (o.missed && o.missed.length) row.append(el(doc, 'span', 'rmob-missed', ' · missed: ' + o.missed.join(' / ')));
           badges.push(ctx.ui.mountBadge(b, { text: WORD[o.rating] || o.rating, color: COLORS[o.rating] }, { signal: tool.signal }));
           box.append(row);
         }
@@ -109,6 +110,7 @@ export function activate(ctx) {
       else if (tool.state === 'output-available' && tool.output) {
         const o = tool.output, b = el(doc, 'span');
         box.append(b, el(doc, 'b', null, ' ' + o.card + ' '), el(doc, 'span', 'rmob-muted', o.applied ? 'back in ' + o.next + ' · ' + o.where : (o.note === 'early' ? 'not due yet, schedule unchanged' : 'not counted twice')));
+        if (o.missed && o.missed.length) box.append(el(doc, 'div', 'rmob-missed', 'Missed, shown on the card front: ' + o.missed.join(' / ')));
         badge = ctx.ui.mountBadge(b, { text: WORD[o.rating] || o.rating, color: COLORS[o.rating] }, { signal: tool.signal });
       } else box.append(el(doc, 'span', 'rmob-muted', 'Rating an RMO card…'));
       return () => { if (badge) badge.dispose(); container.replaceChildren(); };

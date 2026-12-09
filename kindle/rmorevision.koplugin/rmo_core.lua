@@ -245,6 +245,26 @@ function Core.questionHtml(t, cls)
     return table.concat(out, "\n")
 end
 
+-- Parts of this card the learner keeps missing (from the server, shared with the app and LearnHarness): a box on the
+-- question screen naming each part without its answer. Missed twice or more: thicker box and a bold "Missed N\195\151".
+function Core.missHtml(list)
+    if type(list) ~= "table" or #list == 0 then return "" end
+    local hot = (tonumber(list[1].n) or 0) >= 2
+    local out = { '<div class="miss' .. (hot and " hot" or "") .. '"><p class="mh">' .. (hot and "You keep missing this" or "You missed this last time") .. "</p>" }
+    for _, m in ipairs(list) do
+        local n = tonumber(m.n) or 1
+        out[#out + 1] = '<p class="mi">\226\128\162 ' .. (n >= 2 and ("<b>Missed " .. n .. "\195\151</b> ") or "") .. esc(m.c or "") .. "</p>"
+    end
+    out[#out + 1] = "</div>"
+    return table.concat(out, "\n")
+end
+function Core.missText(list)
+    if type(list) ~= "table" or #list == 0 then return "" end
+    local out = {}
+    for _, m in ipairs(list) do local n = tonumber(m.n) or 1; out[#out + 1] = (n >= 2 and ("Missed " .. n .. "\195\151: ") or "Missed: ") .. tostring(m.c or "") end
+    return "\n\n" .. table.concat(out, "\n")
+end
+
 -- HTML for the card screen: "Label: text" gets a bold label, arrows and (notes) are indented
 function Core.answerHtml(k)
     local out = {}
