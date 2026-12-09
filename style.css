@@ -209,6 +209,11 @@ a.row:hover, button.row:hover { background: var(--hover); }
 .rate .b:active { transform: translateY(1px); }
 .mynote { background: var(--shaky-t); color: var(--ink); border-radius: 14px; padding: 10px 14px; margin: 8px 0 12px; }
 .mynote b { color: var(--shaky); }
+.mynote .mnbody { margin-top: 4px; }
+.mynote .mnbody p { margin: 2px 0; }
+.mynote .mnbody ul, .mynote .mnbody ol { margin: 2px 0; padding-left: 22px; }
+.mynote .mnbody li { margin: 1px 0; }
+.mynote .mnbody b { color: inherit; }
 .rownote { display: block; margin-top: 4px; color: var(--ink); font-size: calc(13px * var(--fs,1)); }
 .rownote b { color: var(--shaky); }
 .note { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 4px; max-width: 560px; }

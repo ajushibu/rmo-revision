@@ -905,7 +905,9 @@
     if (op) h += '<label class="note"><span>Extra context that makes the answer make sense</span><textarea rows="3" data-ctx="' + id + '" placeholder="Why it works this way, an example, a link to something you already know. Claude will use it to rewrite the answer.">' + esc(txt) + '</textarea></label>';
     return h + '</div>';
   }
-  function noteLine(id) { var n = noteOf(id); if (!n && noteImgs(id).length) n = '(picture)'; if (!n) return ''; return '<span class="rownote"><b>Your note:</b> ' + esc(n.length > 110 ? n.slice(0, 110) + '...' : n) + '</span>'; }
+  // the note keeps the lines you typed (a line starting with - or 1. becomes a list)
+  function noteBody(id) { var n = noteOf(id); return n ? '<div class="mnbody">' + mdLite(n.replace(/^(\s*)[-*•](?=\S)/gm, '$1- ')) + '</div>' : ''; }
+  function noteLine(id) { var n = noteOf(id).replace(/\s*\n\s*/g, ' / '); if (!n && noteImgs(id).length) n = '(picture)'; if (!n) return ''; return '<span class="rownote"><b>Your note:</b> ' + esc(n.length > 110 ? n.slice(0, 110) + '...' : n) + '</span>'; }
   function noteBox(id, label, keys) {
     return '<label class="note"><span>' + label + (keys ? ' ' + KH('N') : '') + '</span><textarea rows="2" data-note="' + id + '" placeholder="What did you miss? Next time it shows before the answer.">' + esc(noteOf(id)) + '</textarea></label>' + nimgStrip(id, true);
   }
@@ -919,7 +921,7 @@
   function itemRow(x) {
     var it = x.it, st = itState(it.id), op = !!openSet[it.id];
     var h = '<li class="item' + (op ? ' open' : '') + '"><button class="row" data-rv="' + it.id + '" aria-expanded="' + op + '"><span class="t"><span>' + esc(qSplit(it.t).h) + '</span>' + (qSplit(it.t).a.length ? '<em class="qa">' + esc(qSplit(it.t).a.join(' · ')) + '</em>' : '') + (function () { var bits = []; if (it.p === 1) bits.push('<b class="must">Must know</b>'); if (x.mine) bits.push('added by you'); if (it.from) bits.push('from your highlight'); if (hasNote(it.id)) bits.push('has your note'); if (textEdited(it.id)) bits.push('edited by you'); return bits.length ? '<small>' + bits.join(', ') + '</small>' : ''; })() + '</span>' + (skipped(it.id) ? '<span class="tag">Not in Revise</span>' : tagFor(st, it.id)) + '</button>';
-    if (op) h += '<div class="ans">' + (hasNote(it.id) ? '<div class="mynote"><b>Your note</b>' + (noteOf(it.id) ? ': ' + esc(noteOf(it.id)) : '') + nimgStrip(it.id, false) + '</div>' : '') + staleLine(it) + '<div class="kbody">' + (it.k ? kfmt(it.k) : 'No key point written for this item.') + '</div>' + cardPics(it.id) + srcInfo(it) + kitLink(it.id, x.tid, 't') + noteBox(it.id, 'Your note') + ctxBlock(it.id, x.tid) + rateButtons(it.id) + (x.mine ? '<button class="link danger" data-delitem="' + it.id + '" data-tp="' + x.tid + '">Delete this item</button>' : '') + '</div>';
+    if (op) h += '<div class="ans">' + (hasNote(it.id) ? '<div class="mynote"><b>Your note</b>' + noteBody(it.id) + nimgStrip(it.id, false) + '</div>' : '') + staleLine(it) + '<div class="kbody">' + (it.k ? kfmt(it.k) : 'No key point written for this item.') + '</div>' + cardPics(it.id) + srcInfo(it) + kitLink(it.id, x.tid, 't') + noteBox(it.id, 'Your note') + ctxBlock(it.id, x.tid) + rateButtons(it.id) + (x.mine ? '<button class="link danger" data-delitem="' + it.id + '" data-tp="' + x.tid + '">Delete this item</button>' : '') + '</div>';
     return h + '</li>';
   }
   function topic(id) {
@@ -1018,7 +1020,7 @@
     var x = q.all[0], t = byId(x.tid), st = itState(x.it.id);
     rvCur = x.it.id; rtShown = x.it.id; if (optFor !== x.it.id) { optFor = x.it.id; optOpen = false; }
     h += '<section class="flash" aria-live="polite"><p class="ctx"><a href="#/t/' + x.tid + '">' + esc(t.name) + '</a><span>' + SECT[x.it.g || 'Y'] + (x.it.p === 1 ? ', must know' : '') + (st.k === 'new' ? ', first time' : '') + '</span></p>' + (function () { var q = qSplit(x.it.t); return q.a.length ? '<h2 class="qh">' + esc(q.h) + '</h2><ul class="asks">' + q.a.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '<h2>' + esc(q.h) + '</h2>'; })();
-    if (hasNote(x.it.id)) h += '<div class="mynote"><b>Your note from last time</b>' + (noteOf(x.it.id) ? ': ' + esc(noteOf(x.it.id)) : '') + nimgStrip(x.it.id, false) + '</div>';
+    if (hasNote(x.it.id)) h += '<div class="mynote"><b>Your note from last time</b>' + noteBody(x.it.id) + nimgStrip(x.it.id, false) + '</div>';
     if (!revealed) h += '<p class="meta">Say the answer to yourself first.</p><button class="btn primary big" data-act="reveal">Show answer' + KH('Space') + '</button><div class="ratebar">' + optBar(x, q, false) + '</div><i class="rbend"></i>';
     else h += staleLine(x.it) + '<div class="answer kbody">' + (x.it.k ? kfmt(x.it.k) : 'No key point written for this item.') + '</div>' + cardPics(x.it.id) + srcInfo(x.it) + optLines(x) + '<div class="ratebar">' + rateButtons(x.it.id, true) + optBar(x, q, true) + '</div><i class="rbend"></i>';
     if (optOpen) h += optSheet(x);
