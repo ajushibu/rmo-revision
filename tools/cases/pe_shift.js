@@ -114,5 +114,39 @@ decisions: [
 ] }
 ],
 ends: { hi: 'He is on his way for catheter-directed treatment with a clear handover. You protected the RV and checked before you lysed.', mid: 'He is alive but the path was bumpy. Some decisions cost him time or stability.', lo: 'He deteriorated and the team lost options. Go back through the RV tab and Lysis drill in the Study Kit, then play again.' }
+},
+{
+id: 'c20261209a', fromCard: 'pe6', title: 'Young, on the pill, and fast', where: 'Emergency short stay unit', time: '23:15', blurb: 'A young woman with pleuritic pain where PERC looks tempting. Tests which rule fits which probability, and the D-dimer cut-off under 50.',
+intro: 'Pager: 34-year-old woman in short stay, sharp left chest pain since this afternoon, worse on breathing in. The ED doctor asks you to "just rule out a clot" before she goes home.',
+vit: { hr: 106, sbp: 122, dbp: 74, spo2: 97, rr: 18 },
+facts: ['34F, takes a combined oral contraceptive pill', 'Two days of cough and a low-grade fever; pain is pleuritic, not reproduced by pressing', 'No haemoptysis, no previous clots, no recent surgery or long travel, no cancer', 'Calves soft and equal; chest clear; ECG sinus tachycardia only; chest X-ray clear'],
+decisions: [
+{ tag: 'prob', scene: 'A viral pleurisy is your leading thought, but PE is possible. What do you do first?', opts: [
+{ q: 'best', t: 'Score her with the modified Wells criteria', fb: 'Heart rate over 100 scores 1.5. Everything else scores 0, because PE is not the most likely diagnosis. Wells 1.5: PE unlikely. Probability comes first; it decides which rule you may use next.' },
+{ q: 'poor', t: 'Apply PERC straight away: she is under 50, so she can be cleared at the bedside', fb: 'PERC is only for patients you already judge to be low probability, and she fails it anyway (see the next step). Score first.' },
+{ q: 'poor', t: 'Order a CT pulmonary angiogram to be safe', fb: 'Imaging is for PE likely (Wells over 4) or a positive D-dimer. Scanning first gives a young woman contrast and breast radiation she may not need.' },
+{ q: 'poor', t: 'Send a D-dimer without a score', fb: 'A D-dimer means nothing without a pre-test probability. At a high probability even a normal result cannot rule PE out.' }
+] },
+{ tag: 'prob', reveal: ['Modified Wells 1.5 (HR over 100): PE unlikely'], scene: 'Wells is 1.5, so PE is unlikely. Can PERC clear her without a blood test?', opts: [
+{ q: 'best', t: 'No: she fails PERC on two items (heart rate 100 or more, and oestrogen use), so send a D-dimer', fb: 'PERC needs all eight: age under 50, HR under 100, SpO2 95% or more, no haemoptysis, no oestrogen, no previous VTE, no one-sided leg swelling, no surgery or trauma needing admission in the last 4 weeks. One failed item means you cannot stop; the next step is a D-dimer.' },
+{ q: 'poor', t: 'Yes: she is under 50 with normal saturations and no clot history, so PERC is negative', fb: 'Being under 50 is only one of the eight items. Her heart rate is 106 and she takes the pill, so PERC is positive.' },
+{ q: 'poor', t: 'PERC failed, so go straight to CT pulmonary angiogram', fb: 'A failed PERC does not make PE likely. It only means PERC cannot clear her. At Wells 1.5 the D-dimer comes next.' },
+{ q: 'harm', t: 'Discharge her with anti-inflammatories: Wells is low, that is enough', fb: 'A low Wells alone does not exclude PE. It needs a negative PERC or a negative D-dimer on top.' }
+] },
+{ tag: 'ddimer', reveal: ['D-dimer 620 ng/mL FEU (lab limit 500)'], scene: 'The D-dimer is 620 ng/mL FEU. The registrar on the phone says: "Use the age-adjusted cut-off, she is fine." What do you decide?', opts: [
+{ q: 'best', t: 'Positive: the age-adjusted cut-off starts at 50. Under 50 the cut-off is 500, so she needs imaging', fb: 'Age x 10 applies from age 50. At 34 her cut-off is 500 and 620 is above it. A positive D-dimer at an unlikely probability means imaging, not a diagnosis.' },
+{ q: 'harm', t: 'Agree: 34 x 10 = 340, but she is low risk, so PE is excluded', fb: 'Age adjustment never applies under 50, and even by that sum 620 would be above 340. This misreads the rule twice and sends home an unexcluded PE.' },
+{ q: 'poor', t: 'Repeat the D-dimer in the morning', fb: 'A repeat does not change a positive result. It only delays the scan she needs.' },
+{ q: 'poor', t: 'Treat it as a diagnosis of PE and start full-dose anticoagulation with no scan', fb: 'A D-dimer is raised by infection, pregnancy and many other things. A positive result tells you to image, not to treat for months.' }
+] },
+{ tag: 'imaging', scene: 'She needs imaging. She is not pregnant (negative urine hCG) and her creatinine is normal. Which test?', opts: [
+{ q: 'best', t: 'CT pulmonary angiogram', fb: 'The usual first test when renal function is normal and there is no contrast allergy. It also shows other causes of pleuritic pain.' },
+{ q: 'ok', t: 'V/Q scan', fb: 'A fair choice in a young woman to limit breast radiation, if your hospital can do it tonight. CT is quicker and shows other causes; check your local pathway.' },
+{ q: 'poor', t: 'Leg ultrasound, and stop if it is clear', fb: 'A clear leg scan does not rule out PE. The chest has to be imaged.' },
+{ q: 'poor', t: 'Echocardiogram', fb: 'Echo looks for right heart strain in sick patients. In a stable patient it cannot exclude PE.' }
+] }
+],
+ends: { hi: 'Her CT pulmonary angiogram is clear and she goes home with a plan for her pleurisy. Every step used the right rule for her probability and age.', mid: 'She got to the right test, but a step or two used the wrong rule. Walk the Test or not tab once more.', lo: 'The pathway broke down. Go back to the Test or not tab in the Study Kit: probability first, PERC only when low, age x 10 only from 50.' },
+/* Sources: THANZ Australian VTE guideline (Tran et al, MJA 2019): Wells, then PERC in low probability, then D-dimer (age-adjusted from 50), then CTPA or V/Q. PERC criteria as in the Study Kit. eTG not checked in this run (the Malleus deck was not attached). */
 }
 ];
