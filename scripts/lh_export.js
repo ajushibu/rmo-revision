@@ -8,7 +8,7 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 
-const TOPICS = [{ id: 'hyponatremia', kit: 'tools/hypona_kit.html' }];
+const TOPICS = [{ id: 'hyponatremia', kit: 'tools/hypona_kit.html' }, { id: 'hyperkalemia', kit: 'tools/hyperk_kit.html' }];
 const ROOT = path.resolve(__dirname, '..');
 const SECT = { R: 'Recognise', A: 'Assess and investigate', T: 'Treat now', C: 'Complications and traps', F: 'After and follow-up' };
 
