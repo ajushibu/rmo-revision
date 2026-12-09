@@ -14,3 +14,4 @@
 .rmob-reason { margin-top: 2px; }
 .rmob-replaced { opacity: 0.5; }
 .rmob-tool { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.rmob-many { flex-direction: column; align-items: flex-start; gap: 2px; }

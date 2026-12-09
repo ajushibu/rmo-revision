@@ -2,7 +2,7 @@
 	"apiVersion": 1,
 	"id": "rmo-bridge",
 	"name": "RMO Revision",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"minAppVersion": "0.8.0",
 	"author": "RMO Revision",
 	"description": "Teach and quiz your RMO Revision topics as a connected picture; ratings go into your RMO schedule.",

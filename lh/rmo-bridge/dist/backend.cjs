@@ -237,16 +237,15 @@ exports.activate = (ctx) => {
     return text(out, { topic: data.id, name: data.name, cards: data.cards.length, linked });
   }
 
-  async function toolRate(input, context) {
+  /* One rating, saved locally (no network). Returns {line, details}; throws on bad input. */
+  async function rateOne(input, context) {
     const id = String(input.card || '').trim(), how = normHow(String(input.rating || '').toLowerCase()), reason = String(input.reason || '').trim().slice(0, 400);
-    if (!HOWS[how]) throw new Error('rating must be again, hard, good or easy');
-    if (!reason) throw new Error('Give a short reason for the rating (what the learner got right or missed).');
-    if (!st.token) throw new Error('Not linked to RMO: the rating cannot be saved. Ask the learner to link the plugin in its settings (Kindle code from RMO Settings > Kindle).');
+    if (!HOWS[how]) throw new Error(id + ': rating must be again, hard, good or easy');
+    if (!reason) throw new Error(id + ': give a short reason for the rating (what the learner got right or missed).');
     const idx = await index();
     let card = null, tp = null;
     for (const t of idx.topics) { const d = await topic(t.id); const c = d.cards.find(x => x.id === id); if (c) { card = c; tp = d; break; } }
     if (!card) throw new Error('No RMO card with id "' + id + '". Use the card ids shown by rmo_topic.');
-    await fresh();
     const now = Date.now(), all = items();
     let base = all[id], fixing = null;
     if (input.correct_previous) {
@@ -255,7 +254,7 @@ exports.activate = (ctx) => {
       base = fixing.prev || undefined;
     } else {
       const dup = [...st.log].reverse().find(l => l.card === id && l.chatId === context.chatId && l.applied && now - l.at < 2 * 60 * 1000);
-      if (dup && dup.rating === how) return text('Already rated ' + id + ' ' + HOW_WORD[how] + ' a moment ago in this session; not counted twice.', { card: id, rating: how, applied: false, note: 'duplicate' });
+      if (dup && dup.rating === how) return { line: id + ': already rated ' + HOW_WORD[how] + ' a moment ago in this session, not counted twice', details: { card: id, rating: how, applied: false, note: 'duplicate' } };
     }
     const all2 = Object.assign({}, all); if (base) all2[id] = base; else delete all2[id];
     const stt = stateOf(all2, id, now);
@@ -263,7 +262,7 @@ exports.activate = (ctx) => {
     if ((how === 'good' || how === 'easy') && stt.k === 'ok' && !stt.lrn) {
       entry.result = 'Not changed: not due until ' + stt.s.due + ' (as in the app, a review card cannot be marked known early)';
       st.log.push(entry); trimLog(); save();
-      return text(id + ': ' + entry.result + '. Prefer cards that are due, weak or in learning.', { card: id, rating: how, applied: false, note: 'early' });
+      return { line: id + ': not changed, not due until ' + stt.s.due + ' (a correct answer before the due date does not move a review card)', details: { card: id, rating: how, applied: false, note: 'early' } };
     }
     const n = srNext(base, how, id, now, today());
     n.last = today(); n.r = how; n.t = now;
@@ -271,11 +270,37 @@ exports.activate = (ctx) => {
     entry.applied = true; entry.next = srSpan(n, now); entry.due = n.due;
     if (fixing) fixing.replaced = true;
     st.log.push(entry); trimLog(); save();
-    let where;
-    try { await syncNow(); where = st.pending[id] ? 'saved here; the RMO server has not accepted it yet, will retry' : 'saved to RMO'; }
-    catch (e) { where = 'saved here, will send to RMO at the next sync (' + e.message + ')'; }
-    entry.result = where; save();
-    return text(id + ' rated ' + HOW_WORD[how] + (fixing ? ' (corrected)' : '') + ': back in ' + entry.next + ' (' + where + ').', { card: id, rating: how, applied: true, next: entry.next, where, q: entry.q });
+    return { entry, line: id + ' rated ' + HOW_WORD[how] + (fixing ? ' (corrected)' : '') + ': back in ' + entry.next, details: { card: id, rating: how, applied: true, next: entry.next, q: entry.q } };
+  }
+  /* Rate one or many cards, then send them to RMO in one sync. */
+  async function rateBatch(list, context) {
+    if (!st.token) throw new Error('Not linked to RMO: ratings cannot be saved. Ask the learner to link the plugin in its settings (Kindle code from RMO Settings > Kindle).');
+    await fresh();
+    const done = [], lines = [];
+    for (const input of list) {
+      try { const r = await rateOne(input, context); done.push(r); lines.push(r.line); }
+      catch (e) { lines.push('ERROR ' + e.message); }
+    }
+    const applied = done.filter(r => r.entry);
+    let where = 'nothing to send';
+    if (applied.length) {
+      try { await syncNow(); const left = applied.filter(r => st.pending[r.entry.card]).length; where = left ? left + ' saved here; the RMO server has not accepted them yet, will retry' : 'saved to RMO'; }
+      catch (e) { where = 'saved here, will send to RMO at the next sync (' + e.message + ')'; }
+      for (const r of applied) { r.entry.result = where; r.details.where = where; }
+      save();
+    }
+    return { lines, where, details: done.map(r => r.details) };
+  }
+  async function toolRate(input, context) {
+    const r = await rateBatch([input], context);
+    if (!r.details.length) throw new Error(r.lines[0].replace(/^ERROR /, ''));
+    return text(r.lines[0] + (r.details[0].applied ? ' (' + r.where + ').' : '.'), r.details[0]);
+  }
+  async function toolRateMany(input, context) {
+    const list = Array.isArray(input.ratings) ? input.ratings : [];
+    if (!list.length) throw new Error('ratings must list at least one card');
+    const r = await rateBatch(list, context);
+    return text(r.lines.join('\n') + '\n(' + r.where + ')', { many: r.details, where: r.where });
   }
   function trimLog() { if (st.log.length > 500) st.log = st.log.slice(-500); }
 
@@ -286,8 +311,10 @@ exports.activate = (ctx) => {
       'When the learner wants to study a topic that RMO Revision covers (call rmo_topics to see the list), call rmo_topic and teach from what it returns.',
       'Source: the kit and cards are the learner\'s Australian source (eTG first, then Victorian, then national bodies). Keep their numbers, doses and steps. If you believe something differs elsewhere, say so plainly and suggest checking with a senior; do not swap in another country\'s guideline. The trust note names any stand-in local protocol: say so when you use those numbers.',
       'Big picture: make the goal understanding the topic as one connected picture in ward order (recognise, assess and investigate, treat now, complications and traps, after and follow-up): why each step follows from the one before, and which findings change the plan. Teach it with your usual method, one reasoning step at a time from what the learner already holds. The cards are separate facts; your job is to show what generates them. When a card comes up, place it in that picture.',
-      'Quizzing: prefer cards that are due, weak or in learning, and use the learner\'s notes (what they missed before). Ask one card at a time, in your own words or as a short ward scenario, without giving the answer away.',
-      'Rating: call rmo_rate only for a card whose answer the learner produced themselves before you explained that point in this session; never rate a card you only taught. again = wrong, or missed a must-know part (a number, dose or key step); hard = right but needed a hint, unsure, or missed a minor part; good = right and complete; easy = instant, complete and confident. Give a short reason. Tell the learner the rating; if they disagree, call rmo_rate again with correct_previous true. These ratings change the learner\'s real revision schedule, so rate as an honest examiner, not generously.'
+      'Two ways to run a session. Full lesson (the learner is new to the topic, or asks to be taught): probe first, then teach the picture, then re-ask what they missed. Quick review (the learner says they already know it, asks for review or revision, or time is short; the default for a topic they have studied): aim for about 15 minutes. Ask the cards that are due, weak or in learning first (cards not due cannot be moved by a correct answer, so skip them unless the learner asks), mostly as short ward scenarios that each test two to four cards. Rate as you go, teach only what was missed (briefly, tied into the picture), re-ask each miss once near the end, and finish with a short list of the ratings.',
+      'Asking: one card or one scenario at a time, in your own words, without giving the answer away. Use the learner\'s notes (what they missed before) to aim the questions.',
+      'Rating, as Anki would: the first time a card comes up in this session (in your probe, a quiz or a scenario) and the learner answers before you have explained it, rate it straight away with rmo_rate (or rmo_rate_many for several cards in one scenario). Missed or wrong = again. After teaching, ask a missed card once more later in the session (after other material, not immediately): rate that second answer too (it is the relearning step; good brings it back tomorrow). Rate each card at most twice per session, and never rate a card on an answer given right after you explained it. again = wrong, or missed a must-know part (a number, dose or key step); hard = right but needed a hint, unsure, or missed a minor part; good = right and complete; easy = instant, complete and confident. Give a short reason. Tell the learner the rating; if they disagree, call rmo_rate again with correct_previous true. These ratings change the learner\'s real revision schedule, so rate as an honest examiner, not generously.',
+      'If the learner asks you to rate an earlier part of the session, rate each card from their first answer to it in this session, only where they answered before you explained that point, with the same rules, using rmo_rate_many.'
     ].join('\n')
   });
 
@@ -307,7 +334,13 @@ exports.activate = (ctx) => {
           reason: { type: 'string', minLength: 1, maxLength: 400, description: 'What the learner got right or missed' },
           correct_previous: { type: 'boolean', description: 'True to replace your earlier rating of this card in this session (the learner disagreed)' } },
           required: ['card', 'rating', 'reason'], additionalProperties: false },
-        execute: async (_id, input, signal) => { if (signal && signal.aborted) throw new Error('cancelled'); return toolRate(input, context); } }
+        execute: async (_id, input, signal) => { if (signal && signal.aborted) throw new Error('cancelled'); return toolRate(input, context); } },
+      { name: 'rmo_rate_many', label: 'RMO ratings', description: 'Rate several RMO recall cards at once (for example all the cards one ward scenario tested), from the learner\'s own answers. Same rules and effect as rmo_rate.',
+        parameters: { type: 'object', properties: { ratings: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'object', properties: {
+          card: { type: 'string', minLength: 1, maxLength: 40 }, rating: { type: 'string', enum: ['again', 'hard', 'good', 'easy'] },
+          reason: { type: 'string', minLength: 1, maxLength: 400 }, correct_previous: { type: 'boolean' } }, required: ['card', 'rating', 'reason'], additionalProperties: false } } },
+          required: ['ratings'], additionalProperties: false },
+        execute: async (_id, input, signal) => { if (signal && signal.aborted) throw new Error('cancelled'); return toolRateMany(input, context); } }
     ]
   });
 

@@ -78,6 +78,26 @@ export function activate(ctx) {
   ctx.registerAction({ id: 'open', name: 'RMO Revision ratings', run: () => ctx.app.openView('ratings') });
   ctx.placeAction({ id: 'sidebar-open', actionId: 'open', location: 'sidebar' });
 
+  // Several cards rated from one scenario: one line per card.
+  ctx.registerToolRenderer({
+    toolName: 'rmo_rate_many',
+    mount(container, tool) {
+      const doc = container.ownerDocument, box = el(doc, 'div', 'rmob-tool rmob-many'), badges = [];
+      container.append(box);
+      if (tool.state === 'output-error') box.append(el(doc, 'span', 'rmob-err', 'RMO ratings failed: ' + (tool.errorText || 'error')));
+      else if (tool.state === 'output-available' && tool.output && Array.isArray(tool.output.many)) {
+        for (const o of tool.output.many) {
+          const row = el(doc, 'div', 'rmob-tool'), b = el(doc, 'span');
+          row.append(b, el(doc, 'b', null, ' ' + o.card + ' '), el(doc, 'span', 'rmob-muted', o.applied ? 'back in ' + o.next : (o.note === 'early' ? 'not due yet, schedule unchanged' : 'not counted twice')));
+          badges.push(ctx.ui.mountBadge(b, { text: WORD[o.rating] || o.rating, color: COLORS[o.rating] }, { signal: tool.signal }));
+          box.append(row);
+        }
+        if (tool.output.where) box.append(el(doc, 'div', 'rmob-muted', tool.output.where.charAt(0).toUpperCase() + tool.output.where.slice(1) + '.'));
+      } else box.append(el(doc, 'span', 'rmob-muted', 'Rating RMO cards…'));
+      return () => { badges.forEach(b => b.dispose()); container.replaceChildren(); };
+    }
+  });
+
   // A small card in the lesson each time a card is rated, so you can see what was sent.
   ctx.registerToolRenderer({
     toolName: 'rmo_rate',

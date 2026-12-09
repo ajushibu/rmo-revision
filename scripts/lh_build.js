@@ -3,7 +3,7 @@
 // Run from the repo root after changing app.js's scheduler or the plugin:  node scripts/lh_build.js
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..'), SRC = path.join(ROOT, 'lh/rmo-bridge/src'), DIST = path.join(ROOT, 'lh/rmo-bridge/dist');
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8').split('\n');
 function line(re) { const l = app.find(x => re.test(x)); if (!l) throw new Error('Not found in app.js: ' + re); return l.trim(); }
