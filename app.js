@@ -1015,6 +1015,8 @@
     h += '<div class="tg-main">';
 
     h += '<h2>Recall checklist</h2>';
+    var tdue = topicDueCount(t.id);
+    if (tdue) h += '<p class="studyrow"><a class="btn primary" href="#/revise/' + t.id + '">Revise ' + tdue + ' due ' + (tdue === 1 ? 'card' : 'cards') + '</a><span class="meta">Only this topic, due cards only.</span></p>';
     if (its.length) h += st.studied ? '<p class="meta">In Revise since ' + nice(st.studied) + '. <button class="link" data-act="unstudy">Take out of Revise</button></p>' : '<p class="studyrow"><button class="btn primary" data-act="studied">Studied today</button><span class="meta">Puts these cards into Revise.</span></p>';
     if (its.length) {
       var gs = [];
@@ -1085,13 +1087,18 @@
     return h;
   }
   function revise() {
-    var q = queue(), every = q.all.slice();
+    var q = queue(), rvT = route[1] && byId(route[1]) ? byId(route[1]) : null;
+    if (rvT) { // one topic, due cards only (no new cards)
+      var inT = function (x) { return x.tid === rvT.id; };
+      q.due = q.due.filter(inT); q.fresh = []; q.wait = q.wait.filter(inT); q.all = q.due.slice();
+    }
+    var every = q.all.slice();
     if (revLevel !== 'all') { q.all = q.all.filter(function (x) { return levelOf(x.it.id) === revLevel; }); q.due = q.due.filter(function (x) { return levelOf(x.it.id) === revLevel; }); q.fresh = q.fresh.filter(function (x) { return levelOf(x.it.id) === revLevel; }); }
     if (later.length) { var lo = {}; later.forEach(function (id, i) { lo[id] = i + 1; }); var ix = {}; q.all.forEach(function (x, i) { ix[x.it.id] = i; }); q.all.sort(function (a, b) { return (lo[a.it.id] || 0) - (lo[b.it.id] || 0) || ix[a.it.id] - ix[b.it.id]; }); }
     if (rvCur) { var ci = -1; q.all.forEach(function (y, i) { if (ci < 0 && y.it.id === rvCur) ci = i; }); if (ci > 0) q.all.unshift(q.all.splice(ci, 1)[0]); } // a card already on screen stays there even if a card in learning comes due meanwhile
     clearTimeout(lrnTimer);
     if (!q.all.length && q.wait.length) lrnTimer = setTimeout(function () { if (route[0] === 'revise') render(); }, Math.max(1000, q.wait[0].at - SR.ahead * 60000 - Date.now() + 500));
-    var h = '<header class="head"><h1>Revise</h1>' + (q.all.length ? rtBlock(q) : '<p class="meta">' + (every.length ? 'Nothing at this level right now' : q.wait.length ? 'Nothing due right now' : 'All caught up') + '</p>') + '</header>' + (every.length ? levelBar(every) : '');
+    var h = (rvT ? '<a class="back" href="#/t/' + rvT.id + '">' + esc(rvT.name) + '</a>' : '') + '<header class="head"><h1>' + (rvT ? 'Revise ' + esc(rvT.name) : 'Revise') + '</h1>' + (rvT ? '<p class="meta">Due cards from this topic only. <a href="#/revise">Revise everything instead</a></p>' : '') + (q.all.length ? rtBlock(q) : '<p class="meta">' + (every.length ? 'Nothing at this level right now' : q.wait.length ? 'Nothing due right now' : rvT ? 'No cards due in this topic' : 'All caught up') + '</p>') + '</header>' + (every.length ? levelBar(every) : '');
     if (!q.all.length && every.length) { return shell(h + '<p class="meta">Pick another level above, or All to see everything that is due.</p>', { page: 'revise' }); }
     if (!q.all.length) {
       if (q.wait.length) { h += '<p class="meta">' + q.wait.length + (q.wait.length === 1 ? ' card is' : ' cards are') + ' still in learning. The next one comes back in ' + srSpan(srOf(S.items[q.wait[0].it.id])) + ' and shows here by itself (20 minutes early, as in Anki).</p>'; return shell(h, { page: 'revise' }); }
