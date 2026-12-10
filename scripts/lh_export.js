@@ -8,7 +8,17 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 
-const TOPICS = [{ id: 'hyponatremia', kit: 'tools/hypona_kit.html' }, { id: 'hyperkalemia', kit: 'tools/hyperk_kit.html' }];
+const TOPICS = [{ id: 'hyponatremia', kit: 'tools/hypona_kit.html' }, { id: 'hyperkalemia', kit: 'tools/hyperk_kit.html' },
+  { id: 'respiratory-distress-rapid-response', kit: 'tools/rd_kit.html' }, { id: 'asthma-exacerbation', kit: 'tools/asth_kit.html' },
+  { id: 'copd-exacerbation', kit: 'tools/copd_kit.html' }, { id: 'community-acquired-pneumonia', kit: 'tools/cap_kit.html' },
+  { id: 'pneumothorax', kit: 'tools/ptx_kit.html' }];
+// Kits written with a STEPS array in a closure (no window.KIT): the page text is read the same way, and the closing drill (OPTS/ITEMS) is read from the page source.
+function srcDrill(file) {
+  const src = fs.readFileSync(path.join(ROOT, file), 'utf8'), grab = n => { const m = src.match(new RegExp('var ' + n + ' = (\\[[\\s\\S]*?\\]);\\s*\\n')); return m ? new Function('return ' + m[1])() : null; };
+  const o = grab('OPTS'), it = grab('ITEMS'); if (!o || !it) return null;
+  const map = {}; o.forEach(x => { map[x[0]] = x[1]; });
+  return it.map(x => ({ t: x.t, a: map[x.a] || x.a, why: x.why || '' }));
+}
 const ROOT = path.resolve(__dirname, '..');
 const SECT = { R: 'Recognise', A: 'Assess and investigate', T: 'Treat now', C: 'Complications and traps', F: 'After and follow-up' };
 
@@ -34,15 +44,19 @@ const tidy = t => t.replace(/ /g, ' ').split('\n').map(l => l.replace(/\s+/g, '
     const topic = cards.topics.find(t => t.id === tp.id);
     if (!topic) throw new Error('No cards for ' + tp.id);
     await page.goto(base + tp.kit + '#1'); await page.waitForTimeout(500);
-    const meta = await page.evaluate(() => ({ title: window.KIT.title, lede: (window.KIT.lede || '').replace(/\s*Press Next\.?$/, ''), flag: (window.KIT.flag || '').replace(/<[^>]+>/g, ''), n: document.querySelectorAll('#dots i').length }));
+    const meta = await page.evaluate(() => { const K = window.KIT; if (K) return { kit: true, lede: (K.lede || '').replace(/\s*Press Next\.?$/, ''), flag: (K.flag || '').replace(/<[^>]+>/g, ''), n: document.querySelectorAll('#dots i').length }; const t = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; return { kit: false, lede: t(document.querySelector('.lede')).replace(/\s*Press Next\.?$/, ''), flag: t(document.querySelector('.flag')), n: document.querySelectorAll('#dots i').length }; });
     const steps = [];
     for (let i = 1; i <= meta.n; i++) {
       await page.goto(base + tp.kit + '#' + i); await page.reload(); await page.waitForTimeout(700);
       const main = await page.$eval('#stage', e => e.innerText);
       let labs = '';
       for (const f of page.frames().slice(1)) { try { labs += '\n' + await f.evaluate(() => document.body.innerText); } catch (e) {} }
-      const h = await page.evaluate(i => (window.KIT.steps[i - 1] || {}).h || '', i);
-      if (!h && i === meta.n) {   // the closing drill: every scenario with its answer and why
+      const h = meta.kit ? await page.evaluate(i => (window.KIT.steps[i - 1] || {}).h || '', i) : await page.evaluate(() => { const e = document.querySelector('#stage h2'); return e ? e.innerText.trim() : ''; });
+      if (!meta.kit && i === meta.n) {
+        const drill = srcDrill(tp.kit);
+        if (drill) { steps.push({ n: i, h: 'Check yourself: ward scenarios', text: tidy(drill.map(d => 'Scenario: ' + d.t + '\nAnswer: ' + d.a + '\nWhy: ' + d.why).join('\n')).replace(/<[^>]+>/g, '') }); continue; }
+      }
+      if (meta.kit && !h && i === meta.n) {   // the closing drill: every scenario with its answer and why
         const drill = await page.evaluate(() => { const K = window.KIT, o = {}; (K.opts || []).forEach(x => { o[x[0]] = x[1]; }); return (K.items || []).map(it => ({ t: it.t, a: o[it.a] || it.a, why: it.why || '' })); });
         if (drill.length) { steps.push({ n: i, h: 'Check yourself: ward scenarios', text: tidy(drill.map(d => 'Scenario: ' + d.t + '\nAnswer: ' + d.a + '\nWhy: ' + d.why).join('\n')).replace(/<[^>]+>/g, '') }); continue; }
       }
@@ -64,6 +78,27 @@ const tidy = t => t.replace(/ /g, ' ').split('\n').map(l => l.replace(/\s+/g, '
     fs.writeFileSync(path.join(ROOT, 'lh/topics', tp.id + '.md'), md);
     index.push({ id: tp.id, name: topic.name, cards: out.cards.length, steps: steps.length });
     console.log(tp.id + ': ' + steps.length + ' steps, ' + out.cards.length + ' cards, ' + md.length + ' chars of notes');
+  }
+  // One connected session for a whole system: the topics' steps and cards joined in order, behind a short map of how they connect.
+  const GROUPS = [{ id: 'respiratory', name: 'Respiratory (all five topics together)', members: ['respiratory-distress-rapid-response', 'asthma-exacerbation', 'copd-exacerbation', 'community-acquired-pneumonia', 'pneumothorax'],
+    lede: 'The breathless patient, from the first two minutes to the cause. Learn it as one picture: look and call for help first, then work out which of four common causes it is, and what each one changes.',
+    map: ['Start with the breathless patient (Respiratory distress): look, call for help, give oxygen if hypoxic, then name the cause. The same first two minutes apply to every cause below.',
+      'Asthma and COPD are both airflow limitation, but the oxygen target and the rescue differ: COPD uses controlled oxygen aiming 88 to 92%, asthma follows its own Handbook targets. Check each topic for the exact numbers.',
+      'Pneumonia is the infective cause: severity decides the antibiotic route and where the patient is managed.',
+      'Pneumothorax is the cause that can hide inside the others: a severe asthma or COPD patient who suddenly worsens, with absent air entry on one side and falling BP, is a tension pneumothorax until proven otherwise.',
+      'Across all five: reassess after every change, know when to call ICU and your senior, and do not discharge until the discharge checks in each topic are met.'] }];
+  for (const g of GROUPS) {
+    const parts = g.members.map(id => JSON.parse(fs.readFileSync(path.join(ROOT, 'lh/topics', id + '.json'), 'utf8')));
+    const steps = [{ n: 1, h: 'How the respiratory topics connect', text: g.map.join('\n') }];
+    parts.forEach(pt => pt.steps.forEach(st => steps.push({ n: steps.length + 1, h: pt.name + ': ' + st.h, text: st.text })));
+    const out = { id: g.id, name: g.name, kit: 'group', group: g.members, lede: g.lede, flag: 'Each topic keeps its own source note and "how far to trust this" box: they are in the first step of each topic below.', steps,
+      cards: [].concat(...parts.map(pt => pt.cards.map(c => Object.assign({}, c, { topic: pt.name, t: pt.name.replace(/\s*\(.*\)/, '') + ': ' + c.t })))), at: new Date().toISOString() };
+    fs.writeFileSync(path.join(ROOT, 'lh/topics', g.id + '.json'), JSON.stringify(out));
+    let md = '# ' + g.name + ' (RMO Revision, Australia)\n\n' + g.lede + '\n\n## How the topics connect\n\n' + g.map.join('\n\n') + '\n\n';
+    for (const pt of parts) md += '\n---\n\n' + fs.readFileSync(path.join(ROOT, 'lh/topics', pt.id + '.md'), 'utf8').replace(/^# /m, '# Topic: ').replace(/^## /gm, '### ').replace(/^# Topic: /m, '## Topic: ');
+    fs.writeFileSync(path.join(ROOT, 'lh/topics', g.id + '.md'), md);
+    index.push({ id: g.id, name: g.name, cards: out.cards.length, steps: steps.length, group: g.members });
+    console.log(g.id + ': ' + steps.length + ' steps, ' + out.cards.length + ' cards, ' + md.length + ' chars of notes');
   }
   fs.writeFileSync(path.join(ROOT, 'lh/index.json'), JSON.stringify({ v: 1, topics: index }));
   await browser.close(); server.close();

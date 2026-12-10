@@ -292,7 +292,7 @@ Send a serum osmolality. Low means the low sodium is real. Normal means pseudohy
 
 How far to trust this picture
 
-A 59-year-old woman started sertraline two weeks ago. Sodium 123, mild headache. Examination is normal.
+A 78-year-old woman lives alone on tea and toast. Sodium 119, a little confused.
 
 Order only what you need, then say what kind of low sodium it is.
 
