@@ -109,7 +109,7 @@ svg text{font-size:calc(13px * var(--fs,1))}
   </header>
   <div class="card step" id="stage" aria-live="polite"></div>
   <div class="nav"><button class="btn" id="back">Back</button><div class="dots" id="dots" aria-hidden="true"></div><button class="btn primary" id="next">Next</button></div>
-  <div class="flag"><b>How far to trust this.</b> ECG timing, aspirin, the accelerated rule-out, low-risk definition and oxygen threshold come from the NHFA/CSANZ Australian ACS guideline (MJA 2016). GTN doses and repeat-ECG timing come from eTG (Acute chest pain, 2023), as quoted in the Malleus deck. The list of causes, history features and treatments of non-cardiac pain come from the US template and standard teaching. The 2016 guideline may since have been updated: check your hospital's chest pain pathway.</div>
+  <div class="flag"><b>How far to trust this.</b> ECG timing, aspirin, rule-out, risk groups, follow-up testing and oxygen come from the NHFA/CSANZ Australian ACS guideline 2025. GTN doses and repeat-ECG timing come from eTG (Acute chest pain, 2023), as quoted in the Malleus deck. The list of causes, history features and treatments of non-cardiac pain come from the US template and standard teaching. Check your hospital's chest pain pathway.</div>
 </main>
 <script>
 (function () {
@@ -129,12 +129,12 @@ svg text{font-size:calc(13px * var(--fs,1))}
       '<div class="rx"><h3>Lowers it (but never to zero)</h3><ul class="tight"><li>Sharp, pleuritic, positional, or reproduced by pressing</li><li>Lasting only seconds</li></ul></div>' +
       '<div class="rx warn"><h3>Traps</h3><p><b>History alone cannot rule ACS in or out.</b> Women, older people and people with diabetes often present with breathlessness, tiredness or vague discomfort. GTN relieving pain does not prove it is cardiac.</p></div>'; } },
     { h: 'Troponin and the accelerated rule-out', body: function () { return '<p class="say">Troponin rises 3-12 hours after injury, so one early value is not enough. Australian guidance uses <b>serial troponin within a validated protocol</b>.</p>' +
-      '<div class="rx"><h3>Australian accelerated rule-out (ACS guideline 2016)</h3><ul class="tight"><li><b>ADAPT:</b> troponin at 0 and 2 hours, TIMI score 0, no ischaemic ECG changes.</li><li><b>Modified ADAPT</b> (high-sensitivity assays): TIMI 0 or 1.</li><li>Newer high-sensitivity algorithms can shorten testing to 1-2 hours. Use your hospital\'s protocol.</li></ul></div>' +
+      '<div class="rx"><h3>Australian rule-out (ACS guideline 2025)</h3><ul class="tight"><li><b>High-sensitivity troponin</b> at 0 and 2 hours (or 0 and 1 hour), with a non-ischaemic ECG.</li><li>Use sex-specific 99th percentile cut-offs and your hospital\'s pathway.</li><li>Pain started under 2 hours ago: one troponin is not enough.</li><li>A clinical risk score is needed with older (contemporary) troponin tests.</li></ul></div>' +
       '<div class="rx warn"><h3>A raised troponin is not always a heart attack</h3><p>Myocardial injury is a troponin above the 99th percentile. Infarction needs ischaemia as well. Type 1 MI is plaque rupture; type 2 is supply and demand mismatch (sepsis, tachycardia, anaemia, PE). Look at the rise and fall, not one number.</p></div>'; } },
     { h: 'Risk and where they go', body: function () { return '<div class="scroll"><table><thead><tr><th>Risk</th><th>Australian definition</th><th>Plan</th></tr></thead><tbody>' +
       '<tr><td>High</td><td>Ongoing pain, ischaemic ECG, rising troponin, haemodynamic problems</td><td>Admit, ACS pathway, cardiology</td></tr>' +
-      '<tr><td>Intermediate</td><td>Neither high nor low</td><td>Non-invasive testing, ideally within 7 days (up to 14)</td></tr>' +
-      '<tr><td>Low</td><td>Under 40, atypical symptoms, no known coronary disease, normal troponin and ECG, symptom-free</td><td>No further testing for coronary disease</td></tr></tbody></table></div>' +
+      '<tr><td>Intermediate</td><td>Neither high nor low</td><td>Outpatient non-invasive test within 30 days if troponin not raised; inpatient if raised</td></tr>' +
+      '<tr><td>Low</td><td>Low on the high-sensitivity troponin pathway (30-day risk under 1%)</td><td>Symptom-free: no routine further testing; risk factors and GP follow-up</td></tr></tbody></table></div>' +
       '<div class="rx"><h3>Scores you will hear</h3><p>HEART (ED disposition) and TIMI (risk in suspected ACS). Use them inside your hospital\'s chest pain pathway, not instead of it.</p></div>' + '<div class="rx" data-card="cp13"><h3>Stress test: who must not have one</h3><ul class="tight"><li>Do not stress test in:</li><li>Acute MI or unstable angina</li><li>Uncontrolled arrhythmia, PE, dissection</li><li>Severe aortic stenosis</li><li>Myocarditis or pericarditis</li></ul><p class="hint">From the US template; not checked against an Australian source.</p></div>'; } },
     { h: 'When it is not dangerous', body: function () { return '<p class="say">Only once the killers are reasonably excluded, treat the likely cause and give clear return advice.</p><div class="scroll"><table><thead><tr><th>Cause</th><th>Clue</th><th>Treatment</th></tr></thead><tbody>' +
       '<tr><td>Costochondritis, rib injury</td><td>Reproduced by pressing</td><td>Simple analgesia, NSAID if suitable</td></tr>' +
@@ -145,14 +145,14 @@ svg text{font-size:calc(13px * var(--fs,1))}
       '<tr><td>Panic or anxiety</td><td>A diagnosis of exclusion</td><td>Explain, follow up</td></tr></tbody></table></div>' +
       '<div class="rx"><h3>Safety-net</h3><p>Return or call an ambulance for severe pain, or pain with breathlessness, sweating, vomiting, fainting or a sudden change.</p></div>'; } },
     { h: 'GTN: when not to give it', body: function () { return '<div class="rx stop"><h3>Avoid GTN if</h3><ul class="tight"><li>Systolic BP is low</li><li><b>Inferior MI with right ventricular involvement</b>: the RV depends on preload, and GTN can crash the BP. Do a right-sided ECG (V4R).</li><li>A PDE-5 inhibitor was taken recently: sildenafil within 24 hours (the US page). Tadalafil lasts longer; standard teaching is 48 hours.</li></ul></div>' +
-      '<div class="rx"><h3>Oxygen</h3><p>Australian guidance: give oxygen only if saturations are below 93% (88-92% target in COPD). Routine oxygen does not help.</p></div>'; } },
+      '<div class="rx"><h3>Oxygen</h3><p>Australian guidance: no oxygen if saturations are 90% or above; if given, not above 96% (88-92% target in COPD). Routine oxygen does not help.</p></div>'; } },
     { h: 'US template vs Australia', body: function () { return '<div class="scroll"><table><thead><tr><th>Topic</th><th>US template</th><th>Australia</th></tr></thead><tbody>' +
       '<tr><td>ECG timing</td><td>Repeat every 5-10 minutes if ongoing</td><td class="aus">First ECG within 10 minutes of arrival; repeat every 10 to 15 minutes while pain continues (eTG)</td></tr>' +
       '<tr><td>Aspirin</td><td>Not dosed on the chest pain page</td><td>300 mg chewed if ACS suspected</td></tr>' +
       '<tr><td>GTN</td><td>Not dosed on the chest pain page</td><td class="aus">400 to 800 micrograms spray or 300 to 600 micrograms tablet under the tongue; second dose only if systolic over 100 and no right ventricular infarct (eTG)</td></tr>' +
-      '<tr><td>Rule-out</td><td>Trend troponin; HEART and TIMI</td><td>Validated protocol: ADAPT (0 and 2 hours, TIMI 0, normal ECG) or a 1-2 hour high-sensitivity algorithm</td></tr>' +
-      '<tr><td>Low risk</td><td>Consider non-cardiac causes</td><td>Defined: under 40, atypical, no CAD, normal ECG and troponin, symptom-free: no further testing</td></tr>' +
-      '<tr><td>Intermediate risk</td><td>Stress testing</td><td>Non-invasive testing within 7 days (up to 14)</td></tr>' +
+      '<tr><td>Rule-out</td><td>Trend troponin; HEART and TIMI</td><td>High-sensitivity troponin pathway (0 and 1 or 2 hours) with a non-ischaemic ECG</td></tr>' +
+      '<tr><td>Low risk</td><td>Consider non-cardiac causes</td><td>Defined by the troponin pathway; symptom-free: no routine further testing</td></tr>' +
+      '<tr><td>Intermediate risk</td><td>Stress testing</td><td>Outpatient test within 30 days; CT coronary angiography first if no known CAD</td></tr>' +
       '<tr><td>Shingles</td><td>Acyclovir</td><td>Antiviral per eTG</td></tr></tbody></table></div>'; } },
     { h: 'Check yourself', drill: true }
   ];

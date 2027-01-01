@@ -109,7 +109,7 @@ svg text{font-size:calc(13px * var(--fs,1))}
   </header>
   <div class="card step" id="stage" aria-live="polite"></div>
   <div class="nav"><button class="btn" id="back">Back</button><div class="dots" id="dots" aria-hidden="true"></div><button class="btn primary" id="next">Next</button></div>
-  <div class="flag"><b>How far to trust this.</b> Reperfusion timing, aspirin, P2Y12 choices and doses, anticoagulants, oxygen, NSTEACS timing and secondary prevention come from the NHFA/CSANZ Australian ACS guideline (MJA 2016), which may have been updated since. The 120-minute PCI window, clopidogrel with lysis and colchicine come from eTG (2023), as quoted in the Malleus deck. STEMI criteria are from the Australian guideline (as quoted in the Malleus deck). Morphine, complications and the P2Y12 timing note come from the US template. Check eTG and your cardiology unit's protocol.</div>
+  <div class="flag"><b>How far to trust this.</b> Reperfusion timing, aspirin, P2Y12 choices and doses, anticoagulants, NSTEACS timing and secondary prevention come from the NHFA/CSANZ Australian ACS guideline (MJA 2016), which was replaced in 2025 and these points have not been rechecked; oxygen follows the 2025 guideline. The 120-minute PCI window, clopidogrel with lysis and colchicine come from eTG (2023), as quoted in the Malleus deck. STEMI criteria are from the Australian guideline (as quoted in the Malleus deck). Morphine, complications and the P2Y12 timing note come from the US template. Check eTG and your cardiology unit's protocol.</div>
 </main>
 <script>
 (function () {
@@ -125,7 +125,7 @@ svg text{font-size:calc(13px * var(--fs,1))}
       '<tr><td>Aspirin</td><td><b>300 mg</b> chewed or dissolved, then 100-150 mg daily</td></tr>' +
       '<tr><td>P2Y12 inhibitor</td><td><b>Ticagrelor</b> 180 mg then 90 mg twice daily, or <b>prasugrel</b> 60 mg then 10 mg daily (not if over 75, under 60 kg, or previous stroke or TIA). <b>Clopidogrel</b> is second line. With fibrinolysis: clopidogrel 300 mg (75 mg if 75 or older), then 75 mg daily, with aspirin 300 mg (eTG). Also with oral anticoagulation, or if the others cannot be used. Avoid ticagrelor with high-grade AV block, asthma or COPD.</td></tr>' +
       '<tr><td>Anticoagulant</td><td>Unfractionated heparin or enoxaparin (enoxaparin may be preferred). Do not switch between them. With lysis, enoxaparin is preferred unless kidney function is poor; UFH is 60 units/kg bolus (maximum 4000) then 12 units/kg/hour (maximum 1000), adjusted to APTT.</td></tr>' +
-      '<tr><td>Oxygen</td><td>Only if saturations are below 93% (88-92% in COPD)</td></tr>' +
+      '<tr><td>Oxygen</td><td>None if saturations are 90% or above; if given, not above 96% (88-92% in COPD). 2025 guideline</td></tr>' +
       '<tr><td>GTN</td><td>For pain, unless low BP, RV infarct or a recent PDE-5 inhibitor</td></tr></tbody></table></div>' +
       '<div class="rx warn"><h3>Timing of the P2Y12 load</h3><p>The US page holds it until after angiography in NSTEMI, in case CABG is needed. Practice differs between Australian units: follow your cardiology team.</p></div>' +
       '<p class="hint">Morphine (4 mg IV, repeat as needed) is from the US page; it relieves pain but does not improve survival.</p>'; } },
@@ -152,7 +152,7 @@ svg text{font-size:calc(13px * var(--fs,1))}
       '<tr><td>Reperfusion</td><td>Cath lab within 60 minutes of arrival</td><td class="aus">PCI within 120 minutes of first contact (eTG 2023), otherwise fibrinolysis</td></tr>' +
       '<tr><td>P2Y12 choice</td><td>Clopidogrel, ticagrelor or prasugrel</td><td>Ticagrelor or prasugrel preferred; clopidogrel with lysis (300 mg, or 75 mg if 75 or older) or anticoagulation</td></tr>' +
       '<tr><td>Prasugrel limits</td><td>Under 75, no stroke or TIA</td><td>Also avoid under 60 kg</td></tr>' +
-      '<tr><td>Oxygen</td><td>Not stated</td><td>Only if saturations under 93%</td></tr>' +
+      '<tr><td>Oxygen</td><td>Not stated</td><td>None if saturations are 90% or above (2025)</td></tr>' +
       '<tr><td>Beta-blocker</td><td>Everyone within 24 hours</td><td>EF 40% or less</td></tr>' +
       '<tr><td>Rehab and lipids</td><td>Rehab; atorvastatin 80 mg</td><td>Rehab for all; highest tolerated statin, LDL under 1.8</td></tr></tbody></table></div>'; } },
     { h: 'Check yourself', drill: true }

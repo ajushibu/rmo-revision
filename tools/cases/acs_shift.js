@@ -2,7 +2,7 @@
 window.RMO_CONCEPTS = {
 stemi: { n: "Reading the STEMI", tab: "1", r: "ST elevation 1 mm or more in two contiguous leads (V2-V4: 2.5 mm men under 40, 2 mm men 40 and over, 1.5 mm women). Inferior STEMI: always do V4R." },
 reperf: { n: "PCI or fibrinolysis", tab: "2", r: "Within 12 hours: primary PCI if possible within 120 minutes of first contact, otherwise fibrinolysis. ST resolution 50% or less at 60-90 minutes: rescue PCI." },
-drugs: { n: "Drugs at the door", tab: "3", r: "Aspirin 300 mg; ticagrelor or prasugrel (clopidogrel with lysis or anticoagulation); heparin or enoxaparin; oxygen only if saturations under 93%; GTN unless low BP, RV infarct or PDE-5 inhibitor." },
+drugs: { n: "Drugs at the door", tab: "3", r: "Aspirin 300 mg; ticagrelor or prasugrel (clopidogrel with lysis or anticoagulation); heparin or enoxaparin; no oxygen if saturations 90% or above; GTN unless low BP, RV infarct or PDE-5 inhibitor." },
 rv: { n: "RV infarct", tab: "6", r: "Inferior STEMI with low BP, raised JVP and clear lungs: fluid, and no GTN or other vasodilator." },
 nste: { n: "NSTEACS timing", tab: "4", r: "Very high risk: within 2 hours. High (GRACE over 140, dynamic changes, troponin rise): within 24 hours. Intermediate: within 72 hours." },
 comp: { n: "Post-MI complications", tab: "6", r: "New murmur with pulmonary oedema or shock: papillary muscle or septal rupture, urgent echo and surgery. Sudden tamponade: free wall rupture." },
@@ -21,8 +21,8 @@ decisions: [
 { q: "poor", t: "Furosemide for the raised JVP", fb: "The raised JVP is from the failing RV, not overload. Diuretics worsen it." }
 ] },
 { tag: "drugs", scene: "Which antiplatelets and oxygen now? Saturations are 95%.", opts: [
-{ q: "best", t: "Aspirin 300 mg; no routine oxygen at 95%; P2Y12 choice depends on the reperfusion plan", fb: "Aspirin for all; oxygen only below 93%. If he is lysed, the P2Y12 is clopidogrel." },
-{ q: "poor", t: "High-flow oxygen for everyone with chest pain", fb: "Australian guidance: oxygen only if saturations are under 93%." }
+{ q: "best", t: "Aspirin 300 mg; no routine oxygen at 95%; P2Y12 choice depends on the reperfusion plan", fb: "Aspirin for all; no oxygen at 90% or above. If he is lysed, the P2Y12 is clopidogrel." },
+{ q: "poor", t: "High-flow oxygen for everyone with chest pain", fb: "Australian guidance: no oxygen if saturations are 90% or above." }
 ] },
 { tag: "reperf", scene: "PCI is 3 hours away. He has no contraindications to fibrinolysis. What is the plan?", opts: [
 { q: "best", t: "Fibrinolysis now with clopidogrel and an anticoagulant, then arrange transfer", vit: { hr: 66, sbp: 104, dbp: 66 }, fb: "PCI cannot happen within 120 minutes of first contact, and he is within 12 hours: fibrinolysis, with aspirin and clopidogrel 300 mg." },
@@ -54,7 +54,7 @@ decisions: [
 { q: "poor", t: "Prasugrel 60 mg load", fb: "With oral anticoagulation, Australian guidance uses clopidogrel, not prasugrel or ticagrelor." }
 ] },
 { tag: "drugs", scene: "Her saturations are 96% on air. Oxygen?", opts: [
-{ q: "best", t: "No supplemental oxygen; recheck if saturations fall below 93%", fb: "Routine oxygen does not help when saturations are 93% or more." },
+{ q: "best", t: "No supplemental oxygen; recheck if saturations fall below 90%", fb: "Routine oxygen does not help when saturations are 90% or more." },
 { q: "poor", t: "4 L via nasal prongs as routine", fb: "Not recommended in Australia without hypoxia." }
 ] },
 { tag: "secondary", reveal: ["Angiography: one stent to the LAD; EF 55%"], scene: "She is stented. What discharge plan fits Australian guidance?", opts: [

@@ -4,8 +4,8 @@ first: { n: "The first 10 minutes", tab: "1", r: "ECG within 10 minutes, BP in b
 killers: { n: "The six that kill", tab: "2", r: "ACS, aortic dissection, PE, tension pneumothorax, tamponade, oesophageal rupture. Each has a clue and a test." },
 dissect: { n: "Dissection before antithrombotics", tab: "2", r: "Tearing pain to the back, arm BP difference over 20, pulse deficit: CT aortogram before heparin or other antithrombotics. Control heart rate and BP with a beta-blocker first." },
 pe: { n: "PE work-up", tab: "2", r: "Pleuritic pain, tachycardia, hypoxia and risk factors: Wells score; high probability goes straight to CTPA, with anticoagulation if there is no bleeding risk." },
-trop: { n: "Troponin and rule-out", tab: "4", r: "Serial troponin within a validated protocol: ADAPT (0 and 2 hours, TIMI 0, normal ECG) or a 1-2 hour high-sensitivity algorithm. One normal value is not enough early on." },
-risk: { n: "Risk and disposition", tab: "5", r: "Australian low risk: under 40, atypical, no known CAD, normal ECG and troponin, symptom-free: no further testing. Intermediate: non-invasive testing within 7 days (up to 14)." },
+trop: { n: "Troponin and rule-out", tab: "4", r: "High-sensitivity troponin pathway: 0 and 1 or 2 hours, with a non-ischaemic ECG. One normal value is not enough early on." },
+risk: { n: "Risk and disposition", tab: "5", r: "Low risk is set by the troponin pathway; if symptom-free, no routine further testing. Intermediate without raised troponin: outpatient non-invasive test within 30 days." },
 benign: { n: "Non-cardiac causes and safety-net", tab: "6", r: "Once killers are reasonably excluded, treat the likely cause and give clear return advice for severe pain or pain with breathlessness, sweating, vomiting or fainting." }
 };
 window.RMO_CASES = [
@@ -76,12 +76,12 @@ decisions: [
 { q: "poor", t: "Skip tests: it is clearly costochondritis", fb: "History alone cannot rule out ACS. A quick ECG and troponin are cheap." }
 ] },
 { tag: "trop", reveal: ["ECG normal. Troponin at presentation (3 hours after onset): normal."], scene: "ECG and the first troponin are normal. Is that enough?", opts: [
-{ q: "best", t: "Repeat the troponin per the hospital's accelerated protocol (for example at 2 hours, with TIMI 0 and a normal ECG)", fb: "That is the ADAPT approach. A protocol-based second value makes the rule-out safe." },
+{ q: "best", t: "Repeat the troponin per the hospital's high-sensitivity pathway (for example at 2 hours, with a non-ischaemic ECG)", fb: "That is the pathway approach. A protocol-based second value makes the rule-out safe." },
 { q: "poor", t: "Discharge now: 3 hours from onset is probably enough", fb: "Possibly true for some high-sensitivity algorithms, but follow your local protocol rather than guessing." },
 { q: "poor", t: "Admit for 24 hours of observation", fb: "Not needed for a low-risk patient with a negative protocol." }
 ] },
 { tag: "risk", reveal: ["Second troponin normal; pain gone"], scene: "The repeat troponin is normal and the pain has gone. What next?", opts: [
-{ q: "best", t: "He meets the Australian low-risk definition: discharge without further coronary testing, treat the chest-wall pain, and give return advice", fb: "Under 40, atypical, no CAD, normal ECG and troponin, symptom-free: no further testing needed." },
+{ q: "best", t: "He is low risk on the chest pain pathway: discharge without further coronary testing, treat the chest-wall pain, and give return advice", fb: "Low risk on the troponin pathway and symptom-free: no routine further testing. Manage risk factors, arrange GP follow-up, and say coronary disease is not excluded." },
 { q: "poor", t: "Book an outpatient stress test", fb: "Testing low-risk patients adds false positives without benefit." },
 { q: "poor", t: "Request a CT coronary angiogram tonight", fb: "Not indicated at low risk." }
 ] },
