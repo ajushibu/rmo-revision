@@ -11,7 +11,18 @@ const { chromium } = require('playwright');
 const TOPICS = [{ id: 'hyponatremia', kit: 'tools/hypona_kit.html' }, { id: 'hyperkalemia', kit: 'tools/hyperk_kit.html' },
   { id: 'respiratory-distress-rapid-response', kit: 'tools/rd_kit.html' }, { id: 'asthma-exacerbation', kit: 'tools/asth_kit.html' },
   { id: 'copd-exacerbation', kit: 'tools/copd_kit.html' }, { id: 'community-acquired-pneumonia', kit: 'tools/cap_kit.html' },
-  { id: 'pneumothorax', kit: 'tools/ptx_kit.html' }];
+  { id: 'pneumothorax', kit: 'tools/ptx_kit.html' },
+  // Cardio
+  { id: 'chest-pain', kit: 'tools/cp_kit.html' }, { id: 'acs-and-mi', kit: 'tools/acs_kit.html' },
+  { id: 'pericarditis', kit: 'tools/peri_kit.html' }, { id: 'aortic-dissection', kit: 'tools/ad_kit.html' },
+  { id: 'pulmonary-embolism-and-vte', kit: 'tools/pe_kit.html', tabs: ['risk','test','lysis','rv'] },
+  { id: 'pericardial-effusion-and-tamponade', kit: 'tools/tamp_kit.html' },
+  { id: 'atrial-fibrillation', kit: 'tools/af_kit.html', tabs: ['aus','risk','dose','drill','cv'] },
+  { id: 'bradycardia', kit: 'tools/brady_kit.html', tabs: ['aus','triage','block','drill'] },
+  { id: 'tachyarrhythmias-rapid-response', kit: 'tools/tachy_kit.html' },
+  { id: 'acute-decompensated-heart-failure', kit: 'tools/hf_kit.html' },
+  { id: 'hypertensive-urgency-and-emergency', kit: 'tools/htn_kit.html' },
+  { id: 'syncope-and-loss-of-consciousness', kit: 'tools/sync_kit.html' }];
 // Kits written with a STEPS array in a closure (no window.KIT): the page text is read the same way, and the closing drill (OPTS/ITEMS) is read from the page source.
 function srcDrill(file) {
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8'), grab = n => { const m = src.match(new RegExp('var ' + n + ' = (\\[[\\s\\S]*?\\]);\\s*\\n')); return m ? new Function('return ' + m[1])() : null; };
@@ -43,6 +54,44 @@ const tidy = t => t.replace(/ /g, ' ').split('\n').map(l => l.replace(/\s+/g, '
   for (const tp of TOPICS) {
     const topic = cards.topics.find(t => t.id === tp.id);
     if (!topic) throw new Error('No cards for ' + tp.id);
+    // Tabbed kits (pe, af, brady): tabs array lists tab names; load page once and read all panels
+    if (tp.tabs) {
+      await page.goto(base + tp.kit + '#' + tp.tabs[0]); await page.waitForTimeout(1000);
+      const meta = await page.evaluate(() => { const t = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; return { lede: t(document.querySelector('.lede')).replace(/\s*Press Next\.?$/, ''), flag: t(document.querySelector('.flag')) }; });
+      const steps = [];
+      // Read all panels at once (they are all in the DOM, just hidden)
+      const allTabs = await page.evaluate(tabNames => {
+        return tabNames.map(tn => {
+          const btn = document.querySelector('[data-tab="' + tn + '"]');
+          const panel = document.getElementById('p-' + tn);
+          if (panel) panel.hidden = false; // unhide to get full text
+          return { name: tn, h: btn ? btn.innerText.trim() : tn, text: panel ? panel.innerText : '' };
+        });
+      }, tp.tabs);
+      for (let ti = 0; ti < allTabs.length; ti++) {
+        const tabData = allTabs[ti];
+        steps.push({ n: ti + 1, h: tabData.h, text: tidy(tabData.text).split('\n').filter(l => l !== tabData.h).join('\n') });
+      }
+      // Add drill scenarios from source if present (OPTS/ITEMS)
+      const drill = srcDrill(tp.kit);
+      if (drill) steps.push({ n: steps.length + 1, h: 'Check yourself: ward scenarios', text: tidy(drill.map(d => 'Scenario: ' + d.t + '\nAnswer: ' + d.a + '\nWhy: ' + d.why).join('\n')).replace(/<[^>]+>/g, '') });
+      const out = { id: tp.id, name: topic.name, kit: tp.kit, lede: meta.lede, flag: meta.flag, steps,
+        cards: topic.cards.map(c => ({ id: c.id, g: c.g, p: c.p || 0, t: c.t, k: c.k })), at: new Date().toISOString() };
+      fs.writeFileSync(path.join(ROOT, 'lh/topics', tp.id + '.json'), JSON.stringify(out));
+      let md = '# ' + topic.name + ' (RMO Revision, Australia)\n\n' + (meta.lede ? meta.lede + '\n\n' : '') +
+        (meta.flag ? '> ' + meta.flag + '\n\n' : '') + 'Source rules: Australian guidance first (eTG, then Victorian, then national bodies). Where a local number is a stand-in protocol, the note above says so.\n\n';
+      for (const s of steps) md += '## Step ' + s.n + ': ' + s.h + '\n\n' + s.text.split('\n').join('\n\n') + '\n\n';
+      md += '## Recall cards\n\n';
+      for (const g of Object.keys(SECT)) {
+        const cs = out.cards.filter(c => c.g === g); if (!cs.length) continue;
+        md += '### ' + SECT[g] + '\n\n';
+        for (const c of cs) md += '**' + c.t.replace(/\n/g, ' ') + '** (card ' + c.id + (c.p ? ', must know' : '') + ')\n\n' + c.k.split('\n').map(l => '- ' + l).join('\n') + '\n\n';
+      }
+      fs.writeFileSync(path.join(ROOT, 'lh/topics', tp.id + '.md'), md);
+      index.push({ id: tp.id, name: topic.name, cards: out.cards.length, steps: steps.length });
+      console.log(tp.id + ': ' + steps.length + ' steps, ' + out.cards.length + ' cards, ' + md.length + ' chars of notes');
+      continue;
+    }
     await page.goto(base + tp.kit + '#1'); await page.waitForTimeout(500);
     const meta = await page.evaluate(() => { const K = window.KIT; if (K) return { kit: true, lede: (K.lede || '').replace(/\s*Press Next\.?$/, ''), flag: (K.flag || '').replace(/<[^>]+>/g, ''), n: document.querySelectorAll('#dots i').length }; const t = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; return { kit: false, lede: t(document.querySelector('.lede')).replace(/\s*Press Next\.?$/, ''), flag: t(document.querySelector('.flag')), n: document.querySelectorAll('#dots i').length }; });
     const steps = [];
@@ -86,7 +135,22 @@ const tidy = t => t.replace(/ /g, ' ').split('\n').map(l => l.replace(/\s+/g, '
       'Asthma and COPD are both airflow limitation, but the oxygen target and the rescue differ: COPD uses controlled oxygen aiming 88 to 92%, asthma follows its own Handbook targets. Check each topic for the exact numbers.',
       'Pneumonia is the infective cause: severity decides the antibiotic route and where the patient is managed.',
       'Pneumothorax is the cause that can hide inside the others: a severe asthma or COPD patient who suddenly worsens, with absent air entry on one side and falling BP, is a tension pneumothorax until proven otherwise.',
-      'Across all five: reassess after every change, know when to call ICU and your senior, and do not discharge until the discharge checks in each topic are met.'] }];
+      'Across all five: reassess after every change, know when to call ICU and your senior, and do not discharge until the discharge checks in each topic are met.'] },
+  { id: 'cardiovascular', name: 'Cardiovascular (all twelve topics together)', members: ['chest-pain', 'acs-and-mi', 'pericarditis', 'aortic-dissection', 'pulmonary-embolism-and-vte', 'pericardial-effusion-and-tamponade', 'atrial-fibrillation', 'bradycardia', 'tachyarrhythmias-rapid-response', 'acute-decompensated-heart-failure', 'hypertensive-urgency-and-emergency', 'syncope-and-loss-of-consciousness'],
+    lede: 'The chest pain call, the arrhythmia page, the heart failure overnight. Learn it as one ward picture: start from what the patient looks like, work out which of the twelve common presentations it is, and what each one changes.',
+    map: ['Start with chest pain: the first ten minutes, the six diagnoses that kill (ACS, PE, dissection, tamponade, tension pneumothorax, oesophageal rupture), troponin rule-out, and when it is safe to send someone home.',
+      'ACS and MI is the commonest killer in the chest pain group: STEMI criteria, PCI or lysis, drugs at the door, NSTEACS timing and risk stratification, complications, discharge.',
+      'Pericarditis overlaps with ACS on the ECG: learn the diffuse ST elevation, the PR depression, and who to admit.',
+      'Aortic dissection is the one you must not miss before anticoagulating for ACS: tearing pain, pulse deficit, widened mediastinum, type A or B.',
+      'PE sits in both the chest pain and the breathless patient: risk class, PERC and Wells, when to lyse, why the RV fails.',
+      'Tamponade is the effusion that compresses the heart: Beck triad, pulsus paradoxus, bedside echo, pericardiocentesis.',
+      'Atrial fibrillation is the commonest arrhythmia you will manage: stroke risk (CHA₂DS₂-VASc), DOAC choice and dose, rate vs rhythm, cardioversion.',
+      'Bradycardia: atropine dose (Australian, not the US template), unstable triage, heart block recognition, when to pace.',
+      'Tachyarrhythmias: unstable or stable, narrow or wide, regular or irregular — the four-box approach, adenosine, cardioversion, amiodarone.',
+      'Acute heart failure: warm or cold, wet or dry, frusemide and GTN, diuresis monitoring, the four pillars, when to call ICU for cardiogenic shock.',
+      'Hypertensive emergency: urgency vs emergency, organ damage, how fast to lower BP, which drug, secondary causes.',
+      'Syncope: was it syncope, three kinds (reflex, orthostatic, cardiac), red flags, the ECG hunt, Australian driving rules.',
+      'Across all twelve: reassess after every intervention, know your escalation pathway, and do not discharge until the discharge criteria in each topic are met.'] }];
   for (const g of GROUPS) {
     const parts = g.members.map(id => JSON.parse(fs.readFileSync(path.join(ROOT, 'lh/topics', id + '.json'), 'utf8')));
     const steps = [{ n: 1, h: 'How the respiratory topics connect', text: g.map.join('\n') }];
